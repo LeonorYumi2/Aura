@@ -1,6 +1,14 @@
 # Estado del Proyecto — Aura
 
-Última actualización: **Fase 1 — Inicialización técnica y visual**.
+Última actualización: **Fase 2 — Autenticación y roles reales**.
+
+## Fase 2
+
+- Supabase Auth conectado con inicio de sesión, alta de clientes, restauración de sesión, perfil y cierre de sesión. La persistencia usa SQLite KV y la renovación nativa sigue el estado de la app.
+- El rol se lee de `public.profiles`. El registro envía el nombre al trigger de Supabase y el enrutamiento protege las áreas de cliente y vendedor.
+- Se añadieron formularios Amber Muse y un perfil común para ambos roles. La aplicación usa las variables públicas documentadas en `.env.example`.
+- TypeScript, Expo lint, Expo Doctor (21/21) y exportación web completados. En alojamiento web propio, servir la app con COEP y COOP para habilitar SQLite.
+- Pendiente de prueba manual con cuentas reales: alta de cliente, entrada de vendedor, arranque en frío, enlaces del rol opuesto y cierre de sesión.
 
 ---
 
@@ -21,7 +29,7 @@
 
 ---
 
-## 2. Análisis anticipado de compatibilidad (Backends futuros)
+## 2. Compatibilidad de backends
 
 - **Supabase (`@supabase/supabase-js`) en SDK 57**:
   - Requiere `react-native-url-polyfill/auto` para conexiones WebSocket (`wss://`) de Supabase Realtime.
@@ -46,7 +54,6 @@
 ## 4. Pendientes reales para siguientes fases
 
 1. **Identidad gráfica definitiva**: sustituir el wordmark tipográfico temporal cuando la usuaria apruebe el logotipo oficial y, si se incorpora un archivo Lottie validado de marca, integrarlo mediante `lottie-react-native` ya instalado.
-2. **Fase 2 — Autenticación y roles reales**: cliente Supabase en `src/infrastructure/`, repositorios y casos de uso en `src/features/auth/`, redirección protegida según rol (`client` vs `seller`) y conexión del contenedor `src/di/`.
-3. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
-4. **Fase 4 — Chat en tiempo real y migración posterior**: implementación de `ChatRepository` con Supabase Realtime contextualizado por producto y posterior adaptador Appwrite sin alterar `domain` ni `presentation`.
-5. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.
+2. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
+3. **Fase 4 — Chat en tiempo real y migración posterior**: implementación de `ChatRepository` con Supabase Realtime contextualizado por producto y posterior adaptador Appwrite sin alterar `domain` ni `presentation`.
+4. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.

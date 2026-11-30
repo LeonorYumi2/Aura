@@ -5,7 +5,7 @@ export default function ClientHomeRoute() {
     <PendingScreen
       eyebrow="Inicio"
       title="Tu espacio olfativo"
-      description="El dashboard del cliente se construirá junto con la autenticación y el catálogo."
+      description="Puedes consultar tus datos y gestionar tu sesión desde Perfil."
     />
   );
 }

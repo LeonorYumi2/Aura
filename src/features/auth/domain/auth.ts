@@ -1,5 +1,4 @@
-/** Pure domain model. Must not import React Native, Expo or any SDK. */
-
+/** Models and operations shared by every authentication provider. */
 export type UserRole = 'client' | 'seller';
 
 export type AppUser = {
@@ -14,9 +13,32 @@ export type Credentials = {
   password: string;
 };
 
-/** Contract implemented in `data/` (Supabase first, Appwrite later). */
+export type ClientRegistration = Credentials & { fullName: string };
+export type RegistrationResult = 'signed-in' | 'confirmation-required';
+
+export type AuthErrorCode =
+  | 'configuration'
+  | 'invalid-credentials'
+  | 'email-unconfirmed'
+  | 'email-in-use'
+  | 'invalid-email'
+  | 'weak-password'
+  | 'rate-limit'
+  | 'profile-unavailable'
+  | 'unavailable';
+
+export class AuthError extends Error {
+  constructor(readonly code: AuthErrorCode) {
+    super(code);
+    this.name = 'AuthError';
+  }
+}
+
 export interface AuthRepository {
   signIn(credentials: Credentials): Promise<AppUser>;
+  registerClient(registration: ClientRegistration): Promise<RegistrationResult>;
   signOut(): Promise<void>;
   getCurrentUser(): Promise<AppUser | null>;
+  /** Emits the restored identity first, followed by changes in authentication. */
+  observeIdentity(listener: (userId: string | null) => void): () => void;
 }

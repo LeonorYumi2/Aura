@@ -1,7 +1,7 @@
-import { router, useFocusEffect } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
-import { useCallback, useEffect, useRef } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { router, useFocusEffect } from "expo-router";
+import { ArrowRight } from "lucide-react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -10,8 +10,8 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withTiming,
-} from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   colors,
@@ -21,24 +21,46 @@ import {
   radii,
   shadows,
   spacing,
-} from '@/shared/theme';
-import { AuraText, Button, ScentDiffusion } from '@/shared/ui';
+} from "@/shared/theme";
+import { AuraText, Button, ScentDiffusion } from "@/shared/ui";
 
-const FAMILIES: OlfactoryFamilyKey[] = ['floral', 'citrus', 'woody', 'amber'];
+const FAMILIES: OlfactoryFamilyKey[] = ["floral", "citrus", "woody", "amber"];
 const EXIT_NAVIGATION_DELAY_MS = 170;
+const MAX_HERO_SIZE = 340;
 
 export function WelcomeScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
 
-  const isCompact = height < 750;
-  const isShort = height < 680;
-  const artSize = Math.round(
-    Math.min(width * 0.78, height * (isShort ? 0.28 : isCompact ? 0.33 : 0.37), 324),
+  const paddingTop = insets.top + spacing.sm;
+  const paddingBottom = insets.bottom + spacing.md;
+  const paddingLeft = insets.left + spacing.lg;
+  const paddingRight = insets.right + spacing.lg;
+  const availableWidth = Math.max(1, width - paddingLeft - paddingRight);
+  const usableHeight = Math.max(1, height - paddingTop - paddingBottom);
+  const isWide = availableWidth >= 540;
+  const isShort = usableHeight < 620;
+
+  // Keep the approved artwork scale; never stretch it to fill the screen.
+  const artSize = Math.min(
+    MAX_HERO_SIZE,
+    availableWidth * 0.84,
+    usableHeight * (isShort ? 0.32 : 0.38),
   );
-  const archWidth = Math.min(width - spacing.xl * 2, 360);
-  const archHeight = Math.round(artSize * 0.92);
+  const archWidth = artSize * 0.76;
+  const archHeight = artSize * 0.84;
+
+  // On taller/wider screens, give the editorial content the extra presence.
+  const titleFontSize = isWide
+    ? Math.min(78, Math.max(54, Math.round(usableHeight * 0.074)))
+    : Math.min(58, Math.max(40, Math.round(usableHeight * 0.072)));
+  const titleLineHeight = Math.round(titleFontSize * 1.04);
+  const descriptionFontSize = isWide ? 22 : isShort ? 15 : 17;
+  const descriptionLineHeight = Math.round(descriptionFontSize * 1.48);
+  const sectionGap = isShort ? 12 : 16;
+  const actionGap = isShort ? 16 : 24;
+  const chipFontSize = isWide ? 16 : 13;
 
   const exitProgress = useSharedValue(0);
   const isNavigatingRef = useRef(false);
@@ -67,7 +89,7 @@ export function WelcomeScreen() {
     isNavigatingRef.current = true;
 
     if (reduceMotion) {
-      router.push('/login');
+      router.push("/login");
       return;
     }
 
@@ -79,7 +101,7 @@ export function WelcomeScreen() {
     );
 
     timerRef.current = setTimeout(() => {
-      router.push('/login');
+      router.push("/login");
     }, EXIT_NAVIGATION_DELAY_MS);
   };
 
@@ -104,11 +126,11 @@ export function WelcomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {/* Subtle architectural background wash eliminating top emptiness */}
+      {/* Architectural background wash */}
       <View
         pointerEvents="none"
         style={{
-          position: 'absolute',
+          position: "absolute",
           top: -height * 0.08,
           right: -width * 0.22,
           width: width * 0.92,
@@ -119,21 +141,31 @@ export function WelcomeScreen() {
         }}
       />
 
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'space-between',
-          paddingTop: insets.top + (isShort ? spacing.sm : spacing.md),
-          paddingBottom: Math.max(insets.bottom, spacing.md) + (isShort ? spacing.sm : spacing.lg),
-          paddingHorizontal: spacing.xl,
-        }}>
-        {/* Zone 1: Custom typographic Aura wordmark lockup */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop,
+          paddingBottom,
+          paddingLeft,
+          paddingRight,
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         <Animated.View entering={enterItem(60)}>
           <Animated.View
             style={contentTransitionStyle}
-            className="flex-row items-center justify-between">
-            <View accessibilityRole="header" accessibilityLabel="Aura, Atelier Olfativo">
-              <View className="flex-row items-center" style={{ gap: spacing.sm }}>
+            className="flex-row items-center justify-between"
+          >
+            <View
+              accessibilityRole="header"
+              accessibilityLabel="Aura, Tu esencia, tu estilo"
+            >
+              <View
+                className="flex-row items-center"
+                style={{ gap: spacing.sm }}
+              >
                 <AuraText
                   style={{
                     fontFamily: fontFamily.serifSemiBold,
@@ -141,7 +173,8 @@ export function WelcomeScreen() {
                     lineHeight: 30,
                     letterSpacing: 7.5,
                     color: colors.primary,
-                  }}>
+                  }}
+                >
                   AURA
                 </AuraText>
                 <View
@@ -149,13 +182,14 @@ export function WelcomeScreen() {
                     width: 5,
                     height: 5,
                     backgroundColor: colors.highlight,
-                    transform: [{ rotate: '45deg' }],
+                    transform: [{ rotate: "45deg" }],
                   }}
                 />
               </View>
               <View
                 className="flex-row items-center"
-                style={{ gap: spacing.sm, marginTop: spacing.xxs }}>
+                style={{ gap: spacing.sm, marginTop: spacing.xxs }}
+              >
                 <View
                   style={{
                     width: 22,
@@ -166,8 +200,9 @@ export function WelcomeScreen() {
                 <AuraText
                   variant="overline"
                   tone="accent"
-                  style={{ fontSize: 9.5, letterSpacing: 2.6 }}>
-                  Atelier olfativo
+                  style={{ fontSize: 9.5, letterSpacing: 2.6 }}
+                >
+                  Tu esencia, tu estilo
                 </AuraText>
               </View>
             </View>
@@ -182,7 +217,8 @@ export function WelcomeScreen() {
                 backgroundColor: colors.surfaceRaised,
                 borderWidth: 1,
                 borderColor: colors.border,
-              }}>
+              }}
+            >
               <AuraText
                 variant="caption"
                 style={{
@@ -190,115 +226,133 @@ export function WelcomeScreen() {
                   fontSize: 14,
                   lineHeight: 16,
                   color: colors.textSecondary,
-                }}>
-                Perfumería de autor
+                }}
+              >
+                Perfumería
               </AuraText>
             </View>
           </Animated.View>
         </Animated.View>
 
-        {/* Zone 2: Protagonist perfume flacon & sillage stage */}
-        <Animated.View
-          entering={reduceMotion ? undefined : FadeIn.duration(680).delay(140)}
-          style={{ alignItems: 'center', justifyContent: 'center', marginVertical: spacing.xs }}>
+        {/* Only the artwork region absorbs remaining vertical space. */}
+        <View
+          style={{
+            flexGrow: 1,
+            flexShrink: 0,
+            justifyContent: "center",
+            paddingVertical: sectionGap,
+          }}
+        >
           <Animated.View
-            style={[
-              {
-                width: archWidth,
-                height: archHeight,
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-              heroTransitionStyle,
-            ]}>
-            {/* Sculptural apothecary arch framing the crystal flacon */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                width: Math.min(archWidth * 0.84, 286),
-                height: Math.round(archHeight * 0.86),
-                backgroundColor: colors.surface,
-                borderTopLeftRadius: radii.pill,
-                borderTopRightRadius: radii.pill,
-                borderBottomLeftRadius: radii.xl,
-                borderBottomRightRadius: radii.xl,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            />
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                bottom: spacing.sm,
-                width: Math.min(archWidth * 0.76, 258),
-                height: Math.round(archHeight * 0.78),
-                borderTopLeftRadius: radii.pill,
-                borderTopRightRadius: radii.pill,
-                borderBottomLeftRadius: radii.lg,
-                borderBottomRightRadius: radii.lg,
-                borderWidth: 1,
-                borderColor: colors.surfaceRaised,
-                opacity: 0.75,
-              }}
-            />
-
-            <ScentDiffusion size={artSize} variant="hero" />
-          </Animated.View>
-        </Animated.View>
-
-        {/* Zone 3: Cohesive editorial copy, olfactory families & primary CTA */}
-        <Animated.View style={contentTransitionStyle}>
-          <Animated.View entering={enterItem(240)}>
-            <AuraText
-              accessibilityRole="header"
-              style={{
-                fontFamily: fontFamily.serifSemiBold,
-                fontSize: isShort ? 38 : isCompact ? 42 : 48,
-                lineHeight: isShort ? 41 : isCompact ? 45 : 51,
-                letterSpacing: -0.9,
-                color: colors.textPrimary,
-              }}>
-              Tu esencia.{'\n'}
-              <AuraText
+            entering={
+              reduceMotion ? undefined : FadeIn.duration(680).delay(140)
+            }
+          >
+            <Animated.View
+              style={[
+                {
+                  width: artSize,
+                  height: artSize,
+                  alignSelf: "center",
+                  alignItems: "center",
+                },
+                heroTransitionStyle,
+              ]}
+            >
+              {/* Sculptural apothecary arch framing the crystal flacon */}
+              <View
+                pointerEvents="none"
                 style={{
-                  fontFamily: fontFamily.serifItalic,
-                  fontSize: isShort ? 38 : isCompact ? 42 : 48,
-                  lineHeight: isShort ? 41 : isCompact ? 45 : 51,
-                  letterSpacing: -0.6,
-                  color: colors.accent,
-                }}>
-                Tu historia.
+                  position: "absolute",
+                  bottom: 0,
+                  width: archWidth,
+                  height: archHeight,
+                  backgroundColor: colors.surface,
+                  borderTopLeftRadius: radii.pill,
+                  borderTopRightRadius: radii.pill,
+                  borderBottomLeftRadius: radii.xl,
+                  borderBottomRightRadius: radii.xl,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              />
+              <View
+                pointerEvents="none"
+                style={{
+                  position: "absolute",
+                  bottom: spacing.sm,
+                  width: archWidth - spacing.lg * 2,
+                  height: archHeight - spacing.lg,
+                  borderTopLeftRadius: radii.pill,
+                  borderTopRightRadius: radii.pill,
+                  borderBottomLeftRadius: radii.lg,
+                  borderBottomRightRadius: radii.lg,
+                  borderWidth: 1,
+                  borderColor: colors.surfaceRaised,
+                  opacity: 0.75,
+                }}
+              />
+
+              <ScentDiffusion size={artSize} variant="hero" />
+            </Animated.View>
+          </Animated.View>
+        </View>
+
+        <View style={{ flexShrink: 0, gap: sectionGap }}>
+          <Animated.View style={contentTransitionStyle}>
+            <Animated.View entering={enterItem(240)}>
+              <AuraText
+                accessibilityRole="header"
+                style={{
+                  fontFamily: fontFamily.serifSemiBold,
+                  fontSize: titleFontSize,
+                  lineHeight: titleLineHeight,
+                  letterSpacing: -0.9,
+                  color: colors.textPrimary,
+                }}
+              >
+                Tu esencia.{"\n"}
+                <AuraText
+                  style={{
+                    fontFamily: fontFamily.serifItalic,
+                    fontSize: titleFontSize,
+                    lineHeight: titleLineHeight,
+                    letterSpacing: -0.6,
+                    color: colors.accent,
+                  }}
+                >
+                  Tu historia.
+                </AuraText>
               </AuraText>
-            </AuraText>
-          </Animated.View>
+            </Animated.View>
 
-          <Animated.View
-            entering={enterItem(330)}
-            style={{ marginTop: isShort ? spacing.sm : spacing.md, maxWidth: 344 }}>
-            <AuraText
-              tone="secondary"
+            <Animated.View
+              entering={enterItem(330)}
               style={{
-                fontSize: isShort ? 15 : 16,
-                lineHeight: isShort ? 22 : 24,
-              }}>
-              Descubre fragancias que conectan contigo y encuentra tu próxima esencia con asesoría
-              personalizada.
-            </AuraText>
+                marginTop: isWide ? 20 : 12,
+                maxWidth: isWide ? 520 : 380,
+              }}
+            >
+              <AuraText
+                tone="secondary"
+                style={{
+                  fontSize: descriptionFontSize,
+                  lineHeight: descriptionLineHeight,
+                }}
+              >
+                Descubre fragancias que conectan contigo y encuentra tu próxima
+                esencia con asesoría personalizada.
+              </AuraText>
+            </Animated.View>
           </Animated.View>
 
-          {/* Olfactory family chips */}
           <Animated.View
             entering={enterItem(420)}
             className="flex-row flex-wrap"
-            style={{
-              gap: spacing.sm,
-              marginTop: isShort ? spacing.md : spacing.lg,
-            }}
+            style={[contentTransitionStyle, { gap: isWide ? 12 : spacing.sm }]}
             accessible
-            accessibilityLabel="Familias olfativas: Floral, Cítrica, Amaderada y Ambarada">
+            accessibilityLabel="Familias olfativas: Floral, Cítrica, Amaderada y Ambarada"
+          >
             {FAMILIES.map((family) => (
               <View
                 key={family}
@@ -309,9 +363,10 @@ export function WelcomeScreen() {
                   borderRadius: radii.pill,
                   borderWidth: 1,
                   borderColor: colors.surfaceRaised,
-                  paddingVertical: spacing.xs + 2,
-                  paddingHorizontal: spacing.md,
-                }}>
+                  paddingVertical: isWide ? 10 : spacing.xs + 2,
+                  paddingHorizontal: isWide ? 16 : spacing.md,
+                }}
+              >
                 <View
                   style={{
                     width: 6,
@@ -324,18 +379,23 @@ export function WelcomeScreen() {
                   variant="caption"
                   style={{
                     fontFamily: fontFamily.sansMedium,
+                    fontSize: chipFontSize,
+                    lineHeight: Math.round(chipFontSize * 1.4),
                     color: familyAccents[family].strong,
-                  }}>
+                  }}
+                >
                   {familyAccents[family].label}
                 </AuraText>
               </View>
             ))}
           </Animated.View>
+        </View>
 
-          {/* Primary CTA */}
+        <View style={{ marginTop: actionGap }}>
           <Animated.View
             entering={enterItem(500)}
-            style={[{ marginTop: isShort ? spacing.lg : spacing.xl }, shadows.soft]}>
+            style={[contentTransitionStyle, shadows.soft]}
+          >
             <Button
               label="Comenzar"
               variant="primary"
@@ -345,8 +405,8 @@ export function WelcomeScreen() {
               onPress={handleStart}
             />
           </Animated.View>
-        </Animated.View>
-      </View>
+        </View>
+      </ScrollView>
     </View>
   );
 }

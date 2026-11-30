@@ -32,6 +32,9 @@ export type ScentDiffusionProps = {
 
 const BREATH_DURATION = 6400;
 const DRIFT_DURATION = 5200;
+// The glow needs the full width. Below the shadow (y=339), only its falloff
+// remains, so trim the bottom while keeping headroom for the drifting plumes.
+const HERO_VIEWBOX = '0 0 360 348';
 
 /**
  * Protagonist perfumery artwork: a contemporary crystal flacon with amber-wine
@@ -167,15 +170,17 @@ export function ScentDiffusion({ size, variant, style }: ScentDiffusionProps) {
     );
   }
 
+  const heroHeight = (size * 348) / 360;
+
   return (
     <View
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[{ width: size, height: size }, style]}>
+      style={[{ width: size, height: heroHeight }, style]}>
       {/* Layer 1: Warm ambient fragrance aura */}
-      <Animated.View style={[{ position: 'absolute', width: size, height: size }, ambientStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 360 360">
+      <Animated.View style={[{ position: 'absolute', width: size, height: heroHeight }, ambientStyle]}>
+        <Svg width={size} height={heroHeight} viewBox={HERO_VIEWBOX}>
           <Defs>
             <RadialGradient id="auraWarm" cx="52%" cy="40%" rx="48%" ry="46%">
               <Stop offset="0%" stopColor={palette.nectar} stopOpacity={0.68} />
@@ -194,8 +199,8 @@ export function ScentDiffusion({ size, variant, style }: ScentDiffusionProps) {
 
       {/* Layer 2: Secondary deep velvet sillage veil */}
       <Animated.View
-        style={[{ position: 'absolute', width: size, height: size }, plumeSecondaryStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 360 360">
+        style={[{ position: 'absolute', width: size, height: heroHeight }, plumeSecondaryStyle]}>
+        <Svg width={size} height={heroHeight} viewBox={HERO_VIEWBOX}>
           <Defs>
             <LinearGradient id="plumeVelvet" x1="50%" y1="100%" x2="25%" y2="0%">
               <Stop offset="0%" stopColor={palette.wine} stopOpacity={0.34} />
@@ -226,8 +231,8 @@ export function ScentDiffusion({ size, variant, style }: ScentDiffusionProps) {
 
       {/* Layer 3: Primary luminous copper-nectar sillage ribbon */}
       <Animated.View
-        style={[{ position: 'absolute', width: size, height: size }, plumePrimaryStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 360 360">
+        style={[{ position: 'absolute', width: size, height: heroHeight }, plumePrimaryStyle]}>
+        <Svg width={size} height={heroHeight} viewBox={HERO_VIEWBOX}>
           <Defs>
             <LinearGradient id="plumeSilk" x1="45%" y1="100%" x2="72%" y2="0%">
               <Stop offset="0%" stopColor={palette.copper} stopOpacity={0.52} />
@@ -259,8 +264,8 @@ export function ScentDiffusion({ size, variant, style }: ScentDiffusionProps) {
       </Animated.View>
 
       {/* Layer 4: Architectural crystal flacon & amber-wine elixir */}
-      <Animated.View style={[{ position: 'absolute', width: size, height: size }, flaconStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 360 360">
+      <Animated.View style={[{ position: 'absolute', width: size, height: heroHeight }, flaconStyle]}>
+        <Svg width={size} height={heroHeight} viewBox={HERO_VIEWBOX}>
           <Defs>
             <RadialGradient id="pedestalShadow" cx="50%" cy="50%" rx="50%" ry="50%">
               <Stop offset="0%" stopColor={palette.wine} stopOpacity={0.2} />
@@ -387,8 +392,8 @@ export function ScentDiffusion({ size, variant, style }: ScentDiffusionProps) {
       </Animated.View>
 
       {/* Layer 5: Unstoppered sculptural smoked-wine cap */}
-      <Animated.View style={[{ position: 'absolute', width: size, height: size }, capStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 360 360">
+      <Animated.View style={[{ position: 'absolute', width: size, height: heroHeight }, capStyle]}>
+        <Svg width={size} height={heroHeight} viewBox={HERO_VIEWBOX}>
           <Defs>
             <LinearGradient id="wineCap" x1="0%" y1="0%" x2="100%" y2="100%">
               <Stop offset="0%" stopColor={palette.muse} stopOpacity={0.95} />

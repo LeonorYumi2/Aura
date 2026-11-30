@@ -1,16 +1,17 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
-import { TextInput, type TextInputProps, View } from 'react-native';
+import { useState, type ComponentPropsWithRef, type ReactNode } from 'react';
+import { TextInput, View } from 'react-native';
 
 import { colors, radii, spacing, states, typography } from '@/shared/theme';
 
 import { AuraText } from './aura-text';
 
-export type TextFieldProps = TextInputProps & {
+export type TextFieldProps = ComponentPropsWithRef<typeof TextInput> & {
   label: string;
   helper?: string;
   error?: string;
   icon?: LucideIcon;
+  trailingAccessory?: ReactNode;
 };
 
 export function TextField({
@@ -18,6 +19,7 @@ export function TextField({
   helper,
   error,
   icon: Icon,
+  trailingAccessory,
   editable = true,
   onFocus,
   onBlur,
@@ -62,6 +64,7 @@ export function TextField({
           style={[typography.body, { flex: 1, color: colors.textPrimary, paddingVertical: spacing.md }]}
           {...rest}
         />
+        {trailingAccessory}
       </View>
       {message ? (
         <AuraText

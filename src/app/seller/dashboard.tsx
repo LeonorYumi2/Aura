@@ -5,7 +5,7 @@ export default function SellerDashboardRoute() {
     <PendingScreen
       eyebrow="Panel"
       title="Panel del vendedor"
-      description="El resumen de productos y consultas se construirá junto con la autenticación."
+      description="Puedes consultar los datos de tu cuenta de vendedor desde Perfil."
     />
   );
 }
