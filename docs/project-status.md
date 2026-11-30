@@ -1,0 +1,52 @@
+# Estado del Proyecto — Aura
+
+Última actualización: **Fase 1 — Inicialización técnica y visual**.
+
+---
+
+## 1. Avances completados en Fase 1
+
+- **Stack base sobre Expo SDK 57 (`~57.0.34`) y React Native `0.86.3`** conservando la versión instalada y `strict: true` en TypeScript.
+- **Integración de Uniwind + Tailwind CSS v4**: configuración de `metro.config.js` con `withUniwindConfig` y variables `@theme` en `src/global.css`.
+- **Tipografía e iconografía instaladas**: `Plus Jakarta Sans`, `Cormorant Garamond`, `lucide-react-native`, `react-native-svg` y `lottie-react-native` resueltas con `npx expo install` (sin `--force` ni `--legacy-peer-deps`).
+- **Sistema de diseño Amber Muse centralizado** en `src/shared/theme/` y componentes base reutilizables en `src/shared/ui/` (`AuraText`, `Button`, `TextField`, `Surface`, `Screen`, `ScentDiffusion`, `PendingScreen`).
+- **Navegación `FloatingPillBar` implementada**:
+  - Cápsula flotante `Wine` con pestaña activa `Nectar` (icono + etiqueta), transición Reanimated, accesibilidad (`tablist` / `tab`) e insets seguros para Android/iOS (`usePillBarInset`).
+  - Configuración diferenciada por rol:
+    - **Cliente** (`/client/*`): `Inicio`, `Explorar`, `Chats`, `Perfil`.
+    - **Vendedor** (`/seller/*`): `Panel`, `Productos`, `Consultas`, `Perfil`.
+  - Ocultación estructural en `(auth)/*` y en `chat/[conversationId]`.
+- **Primera pantalla visual (`WelcomeScreen`)**: composición editorial asimétrica con paleta Amber Muse, chips de las cuatro familias olfativas, difusión orgánica animada (`ScentDiffusion`), wordmark tipográfico temporal y CTA conectado a `/login` sin sesión simulada.
+- **Arquitectura Clean preparada** (`features/auth`, `features/products`, `features/chat`, `shared`, `infrastructure`, `di`) con contratos puros de dominio y limpieza del contenido de demostración inicial de Expo.
+
+---
+
+## 2. Análisis anticipado de compatibilidad (Backends futuros)
+
+- **Supabase (`@supabase/supabase-js`) en SDK 57**:
+  - Requiere `react-native-url-polyfill/auto` para conexiones WebSocket (`wss://`) de Supabase Realtime.
+  - Requiere adaptador de almacenamiento explícito (`expo-sqlite` KV-store o `expo-secure-store`) y `detectSessionInUrl: false` porque `localStorage` no existe en el runtime nativo.
+- **Appwrite en SDK 57**:
+  - `react-native-appwrite` presenta historial de fricción con `expo-file-system` (migración de APIs clásicas a `expo-file-system/legacy` desde SDK 54+) y advertencias de dependencias duplicadas en `expo-doctor`.
+  - Mitigación prevista para la fase de migración: dado que Aura no sube archivos multimedia desde el cliente, evaluar el SDK `appwrite` universal sobre `fetch`/WebSocket nativo o validar `react-native-appwrite` contra `npx expo-doctor` manteniendo toda referencia encapsulada dentro de `features/*/data` e `infrastructure/`.
+
+---
+
+## 3. Verificaciones ejecutadas
+
+> Nota de transparencia: solo se registran verificaciones efectivamente corridas por CLI en este entorno; **no** se ejecutó prueba manual interactiva en dispositivo físico ni emulador Android/iOS durante esta sesión automatizada.
+
+- `npx tsc --noEmit`: ejecutado — **0 errores**.
+- `npx expo lint`: ejecutado — **0 errores y 0 advertencias** (`eslint.config.js` con `eslint-config-expo/flat`).
+- `npx expo-doctor`: ejecutado — **21/21 comprobaciones superadas** sin incidencias detectadas.
+- `npx expo start`: ejecutado — servidor Metro activo (`packager-status:running`) y compilación completa del bundle inicial de Android (`HTTP 200`, ~14.0 MB) incluyendo Expo Router, fuentes y Uniwind (`uniwind-types.d.ts` generado).
+
+---
+
+## 4. Pendientes reales para siguientes fases
+
+1. **Identidad gráfica definitiva**: sustituir el wordmark tipográfico temporal cuando la usuaria apruebe el logotipo oficial y, si se incorpora un archivo Lottie validado de marca, integrarlo mediante `lottie-react-native` ya instalado.
+2. **Fase 2 — Autenticación y roles reales**: cliente Supabase en `src/infrastructure/`, repositorios y casos de uso en `src/features/auth/`, redirección protegida según rol (`client` vs `seller`) y conexión del contenedor `src/di/`.
+3. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
+4. **Fase 4 — Chat en tiempo real y migración posterior**: implementación de `ChatRepository` con Supabase Realtime contextualizado por producto y posterior adaptador Appwrite sin alterar `domain` ni `presentation`.
+5. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.

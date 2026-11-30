@@ -1,9 +1,41 @@
-:root {
-  --font-display:
-    Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
-    Segoe UI Symbol, Noto Color Emoji;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
-  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
-  --font-serif: Georgia, 'Times New Roman', serif;
+@import 'tailwindcss';
+@import 'uniwind';
+
+/*
+ * Amber Muse — Tailwind theme variables for `className` usage.
+ * Mirrors src/shared/theme/tokens.ts (JS source of truth). Keep both in sync.
+ */
+@theme {
+  --color-wine: #502c42;
+  --color-muse: #a65d70;
+  --color-copper: #cc8064;
+  --color-nectar: #ebc1a9;
+  --color-canvas: #faf4ed;
+
+  --color-background: #faf4ed;
+  --color-surface: #f4e8de;
+  --color-surface-raised: #fffbf7;
+  --color-ink: #2e1a27;
+  --color-ink-soft: #6e5262;
+  --color-ink-muted: #9a8290;
+  --color-line: #e4d3c6;
+  --color-line-strong: #c9afa0;
+  --color-danger: #a63d40;
+
+  --color-floral-soft: #edd2db;
+  --color-floral: #984c69;
+  --color-citrus-soft: #f6dfc0;
+  --color-citrus: #a56c2d;
+  --color-woody-soft: #dbe1cb;
+  --color-woody: #586a43;
+  --color-amber-soft: #ebc7ae;
+  --color-amber: #a15c3d;
+
+  --font-sans: 'PlusJakartaSans_400Regular';
+  --font-sans-medium: 'PlusJakartaSans_500Medium';
+  --font-sans-semibold: 'PlusJakartaSans_600SemiBold';
+  --font-sans-bold: 'PlusJakartaSans_700Bold';
+  --font-serif: 'CormorantGaramond_500Medium';
+  --font-serif-semibold: 'CormorantGaramond_600SemiBold';
+  --font-serif-italic: 'CormorantGaramond_500Medium_Italic';
 }
