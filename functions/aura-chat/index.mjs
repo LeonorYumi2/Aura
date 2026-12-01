@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   Account,
   Client,
@@ -11,8 +12,11 @@ import {
 
 const TABLE_CONVERSATIONS = 'conversations';
 const TABLE_MESSAGES = 'messages';
+const TABLE_MESSAGE_READS = 'chat_message_reads';
 const REQUIRED_DATABASE_ID = 'aura-db';
 const MAX_MESSAGE_LENGTH = 2_000;
+const MAX_READ_MESSAGE_IDS = 100;
+const PAGE_SIZE = 100;
 const PRODUCT_IMAGE_KEYS = new Set([
   'acqua-di-gio',
   'bleu-de-chanel',
@@ -171,7 +175,14 @@ function createRuntimeServices(req) {
 
 function validateRequestBody(body) {
   if (!isRecord(body)) throw new ChatError(400, 'invalid_request');
-  if (body.operation !== 'createOrGetConversation' && body.operation !== 'sendMessage') {
+  if (
+    ![
+      'createOrGetConversation',
+      'sendMessage',
+      'listUnreadCounts',
+      'markMessagesRead',
+    ].includes(body.operation)
+  ) {
     throw new ChatError(400, 'unsupported_operation');
   }
   return body;
@@ -214,9 +225,20 @@ async function authenticate(req, services) {
   };
 }
 
-async function assertRowSecurity(tablesDB, databaseId) {
-  for (const tableId of [TABLE_CONVERSATIONS, TABLE_MESSAGES]) {
-    const table = await tablesDB.getTable({ databaseId, tableId });
+async function assertRowSecurity(tablesDB, databaseId, requireReadReceipts = false) {
+  const tableIds = [TABLE_CONVERSATIONS, TABLE_MESSAGES];
+  if (requireReadReceipts) tableIds.push(TABLE_MESSAGE_READS);
+
+  for (const tableId of tableIds) {
+    let table;
+    try {
+      table = await tablesDB.getTable({ databaseId, tableId });
+    } catch (cause) {
+      if (Number(cause?.code) === 404) {
+        throw new ChatError(503, 'table_security_misconfigured');
+      }
+      throw cause;
+    }
     if (table.rowSecurity !== true || (table.permissions?.length ?? 0) !== 0) {
       throw new ChatError(503, 'table_security_misconfigured');
     }
@@ -410,6 +432,353 @@ function authorizeParticipant(user, conversation, product) {
   if (!isClient && !isSeller) throw new ChatError(403, 'conversation_access_denied');
 }
 
+async function listAllRows(tablesDB, databaseId, tableId, filters = []) {
+  const rows = [];
+  let cursor;
+
+  while (true) {
+    const queries = [...filters, Query.limit(PAGE_SIZE)];
+    if (cursor) queries.push(Query.cursorAfter(cursor));
+
+    const result = await tablesDB.listRows({
+      databaseId,
+      tableId,
+      queries,
+      total: false,
+      ttl: 0,
+    });
+
+    rows.push(...result.rows);
+    if (result.rows.length < PAGE_SIZE) return rows;
+
+    const nextCursor = result.rows[result.rows.length - 1].$id;
+    if (typeof nextCursor !== 'string' || nextCursor === cursor) {
+      throw new Error('row_pagination_cursor_invalid');
+    }
+    cursor = nextCursor;
+  }
+}
+
+async function listActorConversations({
+  user,
+  tablesDB,
+  databaseId,
+  products,
+}) {
+  const filters = [];
+  if (user.labels.has('client')) {
+    filters.push(Query.equal('client_id', user.id));
+  }
+  if (user.labels.has('seller')) {
+    filters.push(Query.equal('seller_id', user.id));
+  }
+  if (filters.length === 0) throw new ChatError(403, 'role_not_authorized');
+
+  const conversations = new Map();
+  for (const filter of filters) {
+    const rows = await listAllRows(
+      tablesDB,
+      databaseId,
+      TABLE_CONVERSATIONS,
+      [filter],
+    );
+    for (const conversation of rows) {
+      if (
+        conversation.client_id !== user.id &&
+        conversation.seller_id !== user.id
+      ) {
+        continue;
+      }
+      const product = products.find(
+        (entry) => entry.supabaseProductId === conversation.product_id,
+      );
+      authorizeParticipant(user, conversation, product);
+      conversations.set(conversation.$id, conversation);
+    }
+  }
+
+  return [...conversations.values()];
+}
+
+async function listUserReadReceipts(tablesDB, databaseId, userId) {
+  const rows = await listAllRows(
+    tablesDB,
+    databaseId,
+    TABLE_MESSAGE_READS,
+    [Query.equal('user_id', userId)],
+  );
+  return rows.filter((row) => row.user_id === userId);
+}
+
+async function listUnreadCounts({
+  user,
+  tablesDB,
+  databaseId,
+  products,
+}) {
+  const conversations = await listActorConversations({
+    user,
+    tablesDB,
+    databaseId,
+    products,
+  });
+  if (conversations.length === 0) return [];
+
+  const receipts = await listUserReadReceipts(tablesDB, databaseId, user.id);
+  const readConversationByMessage = new Map();
+  for (const receipt of receipts) {
+    if (readConversationByMessage.has(receipt.message_id)) {
+      const existingConversationId = readConversationByMessage.get(receipt.message_id);
+      if (existingConversationId !== receipt.conversation_id) {
+        throw new Error('duplicate_user_message_read_receipt');
+      }
+    }
+    readConversationByMessage.set(receipt.message_id, receipt.conversation_id);
+  }
+
+  const counts = [];
+  for (const conversation of conversations) {
+    const messages = await listAllRows(
+      tablesDB,
+      databaseId,
+      TABLE_MESSAGES,
+      [Query.equal('conversation_id', conversation.$id)],
+    );
+    let count = 0;
+    for (const message of messages) {
+      if (
+        message.conversation_id !== conversation.$id ||
+        message.sender_id === user.id ||
+        (message.sender_id !== conversation.client_id &&
+          message.sender_id !== conversation.seller_id)
+      ) {
+        continue;
+      }
+      if (readConversationByMessage.get(message.$id) !== conversation.$id) {
+        count += 1;
+      }
+    }
+    if (count > 0) counts.push({ conversationId: conversation.$id, count });
+  }
+  return counts;
+}
+
+function validateMessageIds(messageIds) {
+  if (
+    !Array.isArray(messageIds) ||
+    messageIds.length > MAX_READ_MESSAGE_IDS ||
+    new Set(messageIds).size !== messageIds.length
+  ) {
+    throw new ChatError(400, 'invalid_message_ids');
+  }
+  for (const messageId of messageIds) {
+    requireIdentifier(messageId, APPWRITE_ID_PATTERN, 'invalid_message_ids');
+  }
+  return messageIds;
+}
+
+function readReceiptRowId(userId, messageId) {
+  const digest = createHash('sha256')
+    .update(`${userId}\u0000${messageId}`)
+    .digest('hex');
+  return `read_${digest.slice(0, 31)}`;
+}
+
+function mapReadReceiptsByMessage(receipts) {
+  const receiptsByMessage = new Map();
+  for (const receipt of receipts) {
+    const existing = receiptsByMessage.get(receipt.message_id);
+    if (existing && existing.conversation_id !== receipt.conversation_id) {
+      throw new Error('duplicate_user_message_read_receipt');
+    }
+    receiptsByMessage.set(receipt.message_id, receipt);
+  }
+  return receiptsByMessage;
+}
+
+async function getMessageToMarkRead(tablesDB, databaseId, messageId) {
+  try {
+    return await tablesDB.getRow({
+      databaseId,
+      tableId: TABLE_MESSAGES,
+      rowId: messageId,
+    });
+  } catch (cause) {
+    if (Number(cause?.code) === 404) {
+      throw new ChatError(400, 'invalid_message_ids');
+    }
+    throw cause;
+  }
+}
+
+async function getConversationToMarkRead(tablesDB, databaseId, conversationId) {
+  try {
+    return await tablesDB.getRow({
+      databaseId,
+      tableId: TABLE_CONVERSATIONS,
+      rowId: conversationId,
+    });
+  } catch (cause) {
+    if (Number(cause?.code) === 404) {
+      throw new ChatError(400, 'invalid_message_ids');
+    }
+    throw cause;
+  }
+}
+
+async function validateMessagesToMarkRead({
+  messageIds,
+  user,
+  tablesDB,
+  databaseId,
+  products,
+}) {
+  const validatedMessages = [];
+  for (const messageId of messageIds) {
+    const message = await getMessageToMarkRead(tablesDB, databaseId, messageId);
+    if (message.$id !== messageId || typeof message.conversation_id !== 'string') {
+      throw new ChatError(400, 'invalid_message_ids');
+    }
+
+    const conversation = await getConversationToMarkRead(
+      tablesDB,
+      databaseId,
+      message.conversation_id,
+    );
+    const product = products.find(
+      (entry) => entry.supabaseProductId === conversation.product_id,
+    );
+    if (
+      !product ||
+      conversation.product_id !== product.supabaseProductId ||
+      conversation.seller_id !== product.sellerAppwriteUserId ||
+      conversation.client_id === conversation.seller_id
+    ) {
+      throw new ChatError(400, 'invalid_message_ids');
+    }
+
+    authorizeParticipant(user, conversation, product);
+    const otherParticipantId =
+      conversation.client_id === user.id
+        ? conversation.seller_id
+        : conversation.client_id;
+    if (
+      message.sender_id === user.id ||
+      message.sender_id !== otherParticipantId
+    ) {
+      throw new ChatError(400, 'invalid_message_ids');
+    }
+
+    validatedMessages.push({ messageId, conversation });
+  }
+  return validatedMessages;
+}
+
+async function persistReadReceipts({
+  pendingReceipts,
+  userId,
+  tablesDB,
+  databaseId,
+  error,
+}) {
+  let pending = pendingReceipts;
+  let conflictRetries = 0;
+
+  while (pending.length > 0) {
+    const transaction = await tablesDB.createTransaction({ ttl: 60 });
+    if (!transaction?.$id) throw new Error('transaction_id_missing');
+
+    try {
+      for (const receipt of pending) {
+        await tablesDB.createRow({
+          databaseId,
+          tableId: TABLE_MESSAGE_READS,
+          rowId: readReceiptRowId(userId, receipt.messageId),
+          data: {
+            user_id: userId,
+            message_id: receipt.messageId,
+            conversation_id: receipt.conversation.$id,
+          },
+          permissions: [Permission.read(Role.user(userId))],
+          transactionId: transaction.$id,
+        });
+      }
+      await tablesDB.updateTransaction({
+        transactionId: transaction.$id,
+        commit: true,
+      });
+      return pending.length;
+    } catch (cause) {
+      try {
+        await tablesDB.updateTransaction({
+          transactionId: transaction.$id,
+          rollback: true,
+        });
+      } catch {
+        error('aura-chat could not roll back a failed read receipt transaction');
+        throw new Error('read_receipt_transaction_rollback_failed');
+      }
+
+      if (Number(cause?.code) !== 409 || conflictRetries >= 3) throw cause;
+      conflictRetries += 1;
+
+      const currentReceipts = mapReadReceiptsByMessage(
+        await listUserReadReceipts(tablesDB, databaseId, userId),
+      );
+      pending = pending.filter((receipt) => {
+        const existing = currentReceipts.get(receipt.messageId);
+        if (existing && existing.conversation_id !== receipt.conversation.$id) {
+          throw new Error('read_receipt_conflict');
+        }
+        return !existing;
+      });
+    }
+  }
+
+  return 0;
+}
+
+async function markMessagesRead({
+  body,
+  user,
+  tablesDB,
+  databaseId,
+  products,
+  error,
+}) {
+  if (!user.labels.has('client') && !user.labels.has('seller')) {
+    throw new ChatError(403, 'role_not_authorized');
+  }
+  const messageIds = validateMessageIds(body.messageIds);
+  if (messageIds.length === 0) return 0;
+
+  const validatedMessages = await validateMessagesToMarkRead({
+    messageIds,
+    user,
+    tablesDB,
+    databaseId,
+    products,
+  });
+  const receiptsByMessage = mapReadReceiptsByMessage(
+    await listUserReadReceipts(tablesDB, databaseId, user.id),
+  );
+  const pendingReceipts = validatedMessages.filter(({ messageId, conversation }) => {
+    const existing = receiptsByMessage.get(messageId);
+    if (existing && existing.conversation_id !== conversation.$id) {
+      throw new Error('read_receipt_conflict');
+    }
+    return !existing;
+  });
+
+  return persistReadReceipts({
+    pendingReceipts,
+    userId: user.id,
+    tablesDB,
+    databaseId,
+    error,
+  });
+}
+
 async function writeMessageTransaction({
   tablesDB,
   databaseId,
@@ -540,40 +909,60 @@ export function createChatHandler({
       const services = createServices(req);
       const user = await authenticate(req, services);
 
-      await assertRowSecurity(services.tablesDB, configuration.databaseId);
-
-      const result =
-        body.operation === 'createOrGetConversation'
-          ? await createOrGetConversation({
-              body,
-              user,
-              users: services.users,
-              tablesDB: services.tablesDB,
-              databaseId: configuration.databaseId,
-              products: configuration.products,
-              generateId,
-              clock,
-            })
-          : {
-              status: 201,
-              message: await sendMessage({
-                body,
-                user,
-                tablesDB: services.tablesDB,
-                databaseId: configuration.databaseId,
-                products: configuration.products,
-                generateId,
-                clock,
-                error,
-              }),
-            };
-
-      return res.json(
-        body.operation === 'createOrGetConversation'
-          ? { conversation: result.conversation }
-          : { message: result.message },
-        result.status,
+      await assertRowSecurity(
+        services.tablesDB,
+        configuration.databaseId,
+        body.operation === 'listUnreadCounts' ||
+          body.operation === 'markMessagesRead',
       );
+
+      if (body.operation === 'createOrGetConversation') {
+        const result = await createOrGetConversation({
+          body,
+          user,
+          users: services.users,
+          tablesDB: services.tablesDB,
+          databaseId: configuration.databaseId,
+          products: configuration.products,
+          generateId,
+          clock,
+        });
+        return res.json({ conversation: result.conversation }, result.status);
+      }
+
+      if (body.operation === 'sendMessage') {
+        const message = await sendMessage({
+          body,
+          user,
+          tablesDB: services.tablesDB,
+          databaseId: configuration.databaseId,
+          products: configuration.products,
+          generateId,
+          clock,
+          error,
+        });
+        return res.json({ message }, 201);
+      }
+
+      if (body.operation === 'listUnreadCounts') {
+        const counts = await listUnreadCounts({
+          user,
+          tablesDB: services.tablesDB,
+          databaseId: configuration.databaseId,
+          products: configuration.products,
+        });
+        return res.json({ counts }, 200);
+      }
+
+      const marked = await markMessagesRead({
+        body,
+        user,
+        tablesDB: services.tablesDB,
+        databaseId: configuration.databaseId,
+        products: configuration.products,
+        error,
+      });
+      return res.json({ marked }, 200);
     } catch (cause) {
       if (cause instanceof ChatError) {
         return res.json({ error: cause.code }, cause.status);

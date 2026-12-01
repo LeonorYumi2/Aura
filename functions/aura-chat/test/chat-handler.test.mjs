@@ -8,6 +8,7 @@ const CLIENT_ID = 'client-user-123';
 const SELLER_ID = '6b0e268e003540292d89';
 const PRODUCT_ID = '10000000-0000-4000-8000-000000000001';
 const CONVERSATION_ID = 'conversation-123';
+const READS_TABLE_ID = 'chat_message_reads';
 const EXPECTED_READ_PERMISSIONS = [
   Permission.read(Role.user(CLIENT_ID)),
   Permission.read(Role.user(SELLER_ID)),
@@ -58,30 +59,62 @@ function createContext(req) {
 
 function createHarness({
   labels = ['client'],
-  listRows = async () => ({ rows: [] }),
+  listRows = null,
   conversation = null,
+  conversations = null,
+  messages = [],
+  readReceipts = [],
   accountId = CLIENT_ID,
   extraTable = {},
-  createRow = async (params) => ({
-    $id: CONVERSATION_ID,
-    $createdAt: '2026-01-01T00:00:00.000Z',
-    $permissions: params.permissions,
-    ...params.data,
-  }),
+  createRow = null,
   transactionCalls = [],
 } = {}) {
+  const conversationRows = conversations ?? (conversation ? [conversation] : []);
   const tablesDB = {
     getTable: async ({ tableId }) => ({
       rowSecurity: true,
       permissions: [],
       ...extraTable[tableId],
     }),
-    listRows,
-    getRow: async () => {
-      if (!conversation) throw Object.assign(new Error('missing'), { code: 404 });
-      return conversation;
+    listRows: async (params) => {
+      if (listRows) return listRows(params);
+      const rows =
+        params.tableId === 'conversations'
+          ? conversationRows
+          : params.tableId === 'messages'
+            ? messages
+            : params.tableId === READS_TABLE_ID
+              ? readReceipts
+              : [];
+      return { rows, total: rows.length };
     },
-    createRow,
+    getRow: async ({ tableId, rowId }) => {
+      const rows =
+        tableId === 'conversations'
+          ? conversationRows
+          : tableId === 'messages'
+            ? messages
+            : tableId === READS_TABLE_ID
+              ? readReceipts
+              : [];
+      const row = rows.find((entry) => entry.$id === rowId);
+      if (!row) throw Object.assign(new Error('missing'), { code: 404 });
+      return row;
+    },
+    createRow: async (params) => {
+      if (createRow !== undefined && createRow !== null) return createRow(params);
+      transactionCalls.push({ method: 'createRow', ...params });
+      const row = {
+        $id: params.rowId,
+        $createdAt: '2026-01-01T00:00:00.000Z',
+        $permissions: params.permissions,
+        ...params.data,
+      };
+      if (params.tableId === READS_TABLE_ID) readReceipts.push(row);
+      if (params.tableId === 'messages') messages.push(row);
+      if (params.tableId === 'conversations') conversationRows.push(row);
+      return row;
+    },
     updateRow: async (params) => {
       transactionCalls.push({ method: 'updateRow', ...params });
       return {
@@ -118,7 +151,15 @@ function createHarness({
     clock: () => new Date('2026-01-02T03:04:05.000Z'),
   });
 
-  return { handler, tablesDB, users, services, transactionCalls };
+  return {
+    handler,
+    tablesDB,
+    users,
+    services,
+    transactionCalls,
+    readReceipts,
+    messages,
+  };
 }
 
 test('validates exactly eight unique catalog mappings and canonical image keys', () => {
@@ -383,6 +424,329 @@ test('accepts both ends of the 1–2000 character message range', async () => {
   }
 });
 
+test('lists unread counts for participant conversations, excluding own and read messages', async () => {
+  const firstConversation = {
+    $id: 'conversation-first',
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const secondConversation = {
+    $id: 'conversation-second',
+    product_id: productMapping[1].supabaseProductId,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const unrelatedConversation = {
+    $id: 'conversation-unrelated',
+    product_id: PRODUCT_ID,
+    client_id: 'another-client',
+    seller_id: SELLER_ID,
+  };
+  const harness = createHarness({
+    conversations: [firstConversation, secondConversation, unrelatedConversation],
+    messages: [
+      { $id: 'incoming-unread', conversation_id: firstConversation.$id, sender_id: SELLER_ID },
+      { $id: 'own-message', conversation_id: firstConversation.$id, sender_id: CLIENT_ID },
+      { $id: 'incoming-read', conversation_id: firstConversation.$id, sender_id: SELLER_ID },
+      { $id: 'second-unread', conversation_id: secondConversation.$id, sender_id: SELLER_ID },
+      { $id: 'unrelated-unread', conversation_id: unrelatedConversation.$id, sender_id: SELLER_ID },
+    ],
+    readReceipts: [
+      {
+        $id: 'read-incoming-read',
+        user_id: CLIENT_ID,
+        message_id: 'incoming-read',
+        conversation_id: firstConversation.$id,
+      },
+      {
+        $id: 'read-for-another-user',
+        user_id: 'another-client',
+        message_id: 'incoming-unread',
+        conversation_id: firstConversation.$id,
+      },
+    ],
+  });
+
+  const response = await harness.handler(
+    createContext(createRequest('listUnreadCounts')),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {
+    counts: [
+      { conversationId: firstConversation.$id, count: 1 },
+      { conversationId: secondConversation.$id, count: 1 },
+    ],
+  });
+});
+
+test('marks incoming messages with private idempotent receipts', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    $permissions: EXPECTED_READ_PERMISSIONS,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const messages = [
+    { $id: 'incoming-message', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+  ];
+  const calls = [];
+  const harness = createHarness({ conversation, messages, transactionCalls: calls });
+  const request = createRequest('markMessagesRead', { messageIds: ['incoming-message'] });
+
+  const firstResponse = await harness.handler(createContext(request));
+  assert.equal(firstResponse.status, 200);
+  assert.deepEqual(firstResponse.body, { marked: 1 });
+  assert.equal(harness.readReceipts.length, 1);
+  assert.equal(harness.readReceipts[0].user_id, CLIENT_ID);
+  assert.equal(harness.readReceipts[0].message_id, 'incoming-message');
+  assert.equal(harness.readReceipts[0].conversation_id, CONVERSATION_ID);
+  assert.deepEqual(harness.readReceipts[0].$permissions, [
+    Permission.read(Role.user(CLIENT_ID)),
+  ]);
+  assert.ok(harness.readReceipts[0].$id.length <= 36);
+  assert.equal(
+    calls.find((call) => call.method === 'createRow').transactionId,
+    'transaction-1',
+  );
+  assert.ok(calls.some((call) => call.method === 'updateTransaction' && call.commit));
+
+  const secondResponse = await harness.handler(createContext(request));
+  assert.equal(secondResponse.status, 200);
+  assert.deepEqual(secondResponse.body, { marked: 0 });
+  assert.equal(harness.readReceipts.length, 1);
+  assert.equal(
+    calls.filter((call) => call.method === 'createTransaction').length,
+    1,
+  );
+});
+
+test('marking the last unread message changes its count from one to zero', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    $permissions: EXPECTED_READ_PERMISSIONS,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const harness = createHarness({
+    conversation,
+    messages: [
+      { $id: 'incoming-message', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+    ],
+  });
+
+  const before = await harness.handler(
+    createContext(createRequest('listUnreadCounts')),
+  );
+  assert.deepEqual(before.body, {
+    counts: [{ conversationId: CONVERSATION_ID, count: 1 }],
+  });
+
+  const marked = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', { messageIds: ['incoming-message'] }),
+    ),
+  );
+  assert.deepEqual(marked.body, { marked: 1 });
+
+  const after = await harness.handler(
+    createContext(createRequest('listUnreadCounts')),
+  );
+  assert.deepEqual(after.body, { counts: [] });
+});
+
+test('validates the whole mark batch before writing and rejects own or duplicate IDs', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    $permissions: EXPECTED_READ_PERMISSIONS,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const harness = createHarness({
+    conversation,
+    messages: [
+      { $id: 'incoming-message', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+      { $id: 'own-message', conversation_id: CONVERSATION_ID, sender_id: CLIENT_ID },
+    ],
+  });
+
+  const invalidMessageResponse = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', {
+        messageIds: ['incoming-message', 'own-message'],
+      }),
+    ),
+  );
+  assert.equal(invalidMessageResponse.status, 400);
+  assert.equal(invalidMessageResponse.body.error, 'invalid_message_ids');
+
+  const duplicateIdsResponse = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', {
+        messageIds: ['incoming-message', 'incoming-message'],
+      }),
+    ),
+  );
+  assert.equal(duplicateIdsResponse.status, 400);
+  assert.equal(duplicateIdsResponse.body.error, 'invalid_message_ids');
+
+  const overLimitResponse = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', {
+        messageIds: Array.from({ length: 101 }, (_, index) => `message-${index}`),
+      }),
+    ),
+  );
+  assert.equal(overLimitResponse.status, 400);
+  assert.equal(overLimitResponse.body.error, 'invalid_message_ids');
+  assert.equal(harness.readReceipts.length, 0);
+  assert.equal(
+    harness.transactionCalls.some((call) => call.method === 'createTransaction'),
+    false,
+  );
+});
+
+test('denies read receipts for another participant and rejects invalid IDs', async () => {
+  const foreignConversation = {
+    $id: CONVERSATION_ID,
+    $permissions: EXPECTED_READ_PERMISSIONS,
+    product_id: PRODUCT_ID,
+    client_id: 'another-client',
+    seller_id: SELLER_ID,
+  };
+  const harness = createHarness({
+    conversation: foreignConversation,
+    messages: [
+      { $id: 'foreign-message', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+    ],
+  });
+
+  const denied = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', { messageIds: ['foreign-message'] }),
+    ),
+  );
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.error, 'conversation_access_denied');
+
+  const invalid = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', { messageIds: ['missing-message'] }),
+    ),
+  );
+  assert.equal(invalid.status, 400);
+  assert.equal(invalid.body.error, 'invalid_message_ids');
+  assert.equal(harness.readReceipts.length, 0);
+});
+
+test('retries only receipts still missing after an idempotency conflict', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    $permissions: EXPECTED_READ_PERMISSIONS,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const messages = [
+    { $id: 'incoming-one', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+    { $id: 'incoming-two', conversation_id: CONVERSATION_ID, sender_id: SELLER_ID },
+  ];
+  const readReceipts = [];
+  const calls = [];
+  let simulateConcurrentReceipt = true;
+  const harness = createHarness({
+    conversation,
+    messages,
+    readReceipts,
+    transactionCalls: calls,
+    createRow: async (params) => {
+      if (params.tableId !== READS_TABLE_ID) throw new Error('unexpected_table');
+      if (simulateConcurrentReceipt) {
+        simulateConcurrentReceipt = false;
+        readReceipts.push({
+          $id: 'concurrent-receipt',
+          $permissions: [Permission.read(Role.user(CLIENT_ID))],
+          ...params.data,
+        });
+        throw Object.assign(new Error('unique user/message conflict'), { code: 409 });
+      }
+
+      const row = {
+        $id: params.rowId,
+        $permissions: params.permissions,
+        ...params.data,
+      };
+      readReceipts.push(row);
+      return row;
+    },
+  });
+
+  const response = await harness.handler(
+    createContext(
+      createRequest('markMessagesRead', {
+        messageIds: ['incoming-one', 'incoming-two'],
+      }),
+    ),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { marked: 1 });
+  assert.deepEqual(
+    readReceipts.map((receipt) => receipt.message_id).sort(),
+    ['incoming-one', 'incoming-two'],
+  );
+  assert.ok(calls.some((call) => call.method === 'updateTransaction' && call.rollback));
+  assert.ok(calls.some((call) => call.method === 'updateTransaction' && call.commit));
+});
+
+test('paginates message and receipt rows before computing unread counts', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const messages = Array.from({ length: 101 }, (_, index) => ({
+    $id: `incoming-${String(index).padStart(3, '0')}`,
+    conversation_id: CONVERSATION_ID,
+    sender_id: SELLER_ID,
+  }));
+  const receipts = messages.map((message, index) => ({
+    $id: `receipt-${String(index).padStart(3, '0')}`,
+    user_id: CLIENT_ID,
+    message_id: message.$id,
+    conversation_id: CONVERSATION_ID,
+  }));
+  const callsByTable = new Map();
+  const harness = createHarness({
+    conversation,
+    listRows: async ({ tableId }) => {
+      const page = callsByTable.get(tableId) ?? 0;
+      callsByTable.set(tableId, page + 1);
+      const rows =
+        tableId === 'conversations'
+          ? [conversation]
+          : tableId === 'messages'
+            ? messages
+            : receipts;
+      return { rows: rows.slice(page * 100, (page + 1) * 100) };
+    },
+  });
+
+  const response = await harness.handler(
+    createContext(createRequest('listUnreadCounts')),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, { counts: [] });
+  assert.equal(callsByTable.get('messages'), 2);
+  assert.equal(callsByTable.get(READS_TABLE_ID), 2);
+});
+
 test('refuses to write if either table loses Row Security or gains table permissions', async () => {
   const harness = createHarness({
     extraTable: { messages: { rowSecurity: false } },
@@ -393,4 +757,33 @@ test('refuses to write if either table loses Row Security or gains table permiss
 
   assert.equal(response.status, 503);
   assert.equal(response.body.error, 'table_security_misconfigured');
+});
+
+test('preserves base chat when the receipts table is not ready and protects read operations', async () => {
+  const harness = createHarness({
+    conversation: {
+      $id: CONVERSATION_ID,
+      $permissions: EXPECTED_READ_PERMISSIONS,
+      product_id: PRODUCT_ID,
+      client_id: CLIENT_ID,
+      seller_id: SELLER_ID,
+    },
+    extraTable: { [READS_TABLE_ID]: { rowSecurity: false } },
+  });
+
+  const sendResponse = await harness.handler(
+    createContext(
+      createRequest('sendMessage', {
+        conversationId: CONVERSATION_ID,
+        content: 'Chat base sigue disponible',
+      }),
+    ),
+  );
+  assert.equal(sendResponse.status, 201);
+
+  const readsResponse = await harness.handler(
+    createContext(createRequest('listUnreadCounts')),
+  );
+  assert.equal(readsResponse.status, 503);
+  assert.equal(readsResponse.body.error, 'table_security_misconfigured');
 });
