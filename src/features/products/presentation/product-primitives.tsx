@@ -78,7 +78,7 @@ function splitCardStyles(style?: StyleProp<ViewStyle>): {
 } {
   const flat = flattenViewStyle(style);
   const outerStyle: ViewStyle = {};
-  const innerStyle: ViewStyle = { flexGrow: 1 };
+  const innerStyle: ViewStyle = {};
 
   for (const [key, value] of Object.entries(flat) as [keyof ViewStyle, unknown][]) {
     if (value === undefined) continue;
@@ -134,6 +134,8 @@ export type TactileCardProps = Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
+  /** Measures the card from its children in an unbounded scroll container. */
+  fitContent?: boolean;
 };
 
 /**
@@ -144,6 +146,7 @@ export function TactileCard({
   children,
   style,
   scaleTo = states.pressedScale,
+  fitContent = false,
   disabled,
   onPressIn,
   onPressOut,
@@ -152,6 +155,7 @@ export function TactileCard({
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const { outerStyle, innerStyle } = useMemo(() => splitCardStyles(style), [style]);
+  const fill = fitContent ? undefined : { flexGrow: 1 };
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
@@ -170,8 +174,8 @@ export function TactileCard({
       }}
       style={outerStyle}
       {...rest}>
-      <Animated.View collapsable={false} style={[{ flexGrow: 1 }, animatedStyle]}>
-        <View style={innerStyle}>{children}</View>
+      <Animated.View collapsable={false} style={[fill, animatedStyle]}>
+        <View style={[fill, innerStyle]}>{children}</View>
       </Animated.View>
     </Pressable>
   );

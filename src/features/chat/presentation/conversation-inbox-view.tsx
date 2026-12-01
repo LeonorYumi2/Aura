@@ -63,15 +63,16 @@ export function ConversationInboxView({
   const horizontalPadding = width >= 640 ? spacing.xl : 18;
   const maxContainerWidth = 720;
   const isClient = role === 'client';
+  const introAccentSize = Math.min(140, Math.floor(width * 0.38));
 
   return (
     <SafeAreaView
       edges={withTabBar ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
       style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{
-          flexGrow: 1,
           paddingHorizontal: horizontalPadding,
           paddingTop: spacing.xs + 2,
           paddingBottom: withTabBar ? tabBarInset + spacing.xl : spacing.xxl,
@@ -160,8 +161,8 @@ export function ConversationInboxView({
                     position: 'absolute',
                     right: -28,
                     bottom: -28,
-                    width: 140,
-                    height: 140,
+                    width: introAccentSize,
+                    height: introAccentSize,
                     borderRadius: radii.pill,
                     backgroundColor: colors.accent,
                     opacity: 0.25,
@@ -202,6 +203,7 @@ export function ConversationInboxView({
 
                 {onExploreCatalog && conversations.length > 0 ? (
                   <TactileCard
+                    fitContent
                     accessibilityRole="button"
                     accessibilityLabel="Explorar catálogo para iniciar otra consulta"
                     onPress={onExploreCatalog}
@@ -446,6 +448,7 @@ function ConversationInboxCard({
 
   return (
     <TactileCard
+      fitContent
       accessibilityRole="button"
       accessibilityLabel={`Conversación con ${item.counterpartName} sobre ${item.productName}${unread ? `, ${unread} sin leer` : ''}`}
       onPress={onPress}
