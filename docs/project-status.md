@@ -8,6 +8,7 @@
 - El rol se lee de `public.profiles`. El registro envía el nombre al trigger de Supabase y el enrutamiento protege las áreas de cliente y vendedor.
 - Se añadieron formularios Amber Muse y un perfil común para ambos roles. La aplicación usa las variables públicas documentadas en `.env.example`.
 - TypeScript, Expo lint, Expo Doctor (21/21) y exportación web completados. En alojamiento web propio, servir la app con COEP y COOP para habilitar SQLite.
+- Cierre visual de Fase 2: icono Signature y splash nativo, cápsula del 82 %, encabezado de auth independiente, diálogo centrado y bienvenida de 1,5 s solo tras login explícito.
 - Pendiente de prueba manual con cuentas reales: alta de cliente, entrada de vendedor, arranque en frío, enlaces del rol opuesto y cierre de sesión.
 
 ---
@@ -53,7 +54,7 @@
 
 ## 4. Pendientes reales para siguientes fases
 
-1. **Identidad gráfica definitiva**: sustituir el wordmark tipográfico temporal cuando la usuaria apruebe el logotipo oficial y, si se incorpora un archivo Lottie validado de marca, integrarlo mediante `lottie-react-native` ya instalado.
+1. **Identidad Signature**: verificar el icono adaptativo y el splash en una compilación nativa.
 2. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
 3. **Fase 4 — Chat en tiempo real y migración posterior**: implementación de `ChatRepository` con Supabase Realtime contextualizado por producto y posterior adaptador Appwrite sin alterar `domain` ni `presentation`.
 4. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.

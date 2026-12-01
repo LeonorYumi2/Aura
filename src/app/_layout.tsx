@@ -1,6 +1,6 @@
 import '@/global.css';
 
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -15,7 +15,8 @@ void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const [fontsLoaded, fontError] = useAuraFonts();
-  const { state, initialized } = useSession();
+  const { state, initialized, logoutFarewell, clearLogoutFarewell } = useSession();
+  const pathname = usePathname();
   const reduceMotion = useReducedMotion();
   const ready = initialized && (fontsLoaded || fontError !== null);
 
@@ -23,10 +24,17 @@ function RootNavigator() {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
 
+  useEffect(() => {
+    if (pathname === '/login' && logoutFarewell?.status === 'complete') {
+      clearLogoutFarewell();
+    }
+  }, [pathname, logoutFarewell, clearLogoutFarewell]);
+
   if (!ready) return null;
   if (state.status === 'error') return <SessionProblemScreen message={state.message} />;
 
   const role = state.status === 'authenticated' ? state.user.role : null;
+  const showingFarewell = logoutFarewell?.status === 'pending' || logoutFarewell?.status === 'ready';
 
   return (
     <>
@@ -38,7 +46,7 @@ function RootNavigator() {
           animation: reduceMotion ? 'none' : 'fade_from_bottom',
         }}>
         <Stack.Screen name="index" />
-        <Stack.Protected guard={role === null}>
+        <Stack.Protected guard={role === null && !showingFarewell}>
           <Stack.Screen
             name="(auth)"
             options={{ animation: reduceMotion ? 'none' : 'fade', animationDuration: 360 }}

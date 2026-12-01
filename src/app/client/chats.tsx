@@ -1,11 +1,3 @@
-import { PendingScreen } from '@/shared/ui';
+import { ClientChatsScreen } from '@/features/chat/presentation';
 
-export default function ClientChatsRoute() {
-  return (
-    <PendingScreen
-      eyebrow="Chats"
-      title="Tus conversaciones"
-      description="El historial de conversaciones por producto se implementará en la fase de mensajería."
-    />
-  );
-}
+export default ClientChatsScreen;

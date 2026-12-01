@@ -1,11 +1,3 @@
-import { PendingScreen } from '@/shared/ui';
+import { SellerProductsScreen } from '@/features/products/presentation';
 
-export default function SellerProductsRoute() {
-  return (
-    <PendingScreen
-      eyebrow="Productos"
-      title="Tus fragancias"
-      description="El listado de productos del vendedor se implementará en la fase de productos."
-    />
-  );
-}
+export default SellerProductsScreen;

@@ -1,11 +1,3 @@
-import { PendingScreen } from '@/shared/ui';
+import { ClientExploreScreen } from '@/features/products/presentation';
 
-export default function ClientExploreRoute() {
-  return (
-    <PendingScreen
-      eyebrow="Explorar"
-      title="Familias olfativas"
-      description="El catálogo de fragancias por familia olfativa se implementará en la fase de productos."
-    />
-  );
-}
+export default ClientExploreScreen;

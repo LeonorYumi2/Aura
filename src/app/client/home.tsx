@@ -1,11 +1,3 @@
-import { PendingScreen } from '@/shared/ui';
+import { ClientHomeScreen } from '@/features/products/presentation';
 
-export default function ClientHomeRoute() {
-  return (
-    <PendingScreen
-      eyebrow="Inicio"
-      title="Tu espacio olfativo"
-      description="Puedes consultar tus datos y gestionar tu sesión desde Perfil."
-    />
-  );
-}
+export default ClientHomeScreen;

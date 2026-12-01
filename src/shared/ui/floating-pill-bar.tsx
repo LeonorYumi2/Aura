@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -16,7 +16,11 @@ import { colors, motion, palette, radii, shadows, spacing, states, typography } 
 
 export const PILL_BAR_HEIGHT = 68;
 const PILL_BAR_GAP = spacing.md;
-const PILL_BAR_SIDE_MARGIN = spacing.xl;
+const PILL_BAR_WIDTH = '82%';
+const PILL_BAR_MAX_WIDTH = 600;
+const TAB_LAYOUT = LinearTransition.springify().damping(motion.spring.damping);
+const LABEL_ENTER = FadeIn.duration(motion.base);
+const LABEL_EXIT = FadeOut.duration(motion.fast);
 
 export type PillBarItem = {
   key: string;
@@ -43,27 +47,31 @@ export function usePillBarInset() {
 
 /** Floating Wine capsule navigation. Router-agnostic: feed it items and state. */
 export function FloatingPillBar({ items, activeKey, onSelect, onLongSelect }: FloatingPillBarProps) {
-  const { bottom } = useSafeAreaInsets();
+  const { bottom, left, right } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const stackLabel = width - left - right < 375 * Math.max(1, Math.min(fontScale, 1.3));
 
   return (
     <View
       pointerEvents="box-none"
       style={{
         position: 'absolute',
-        left: PILL_BAR_SIDE_MARGIN,
-        right: PILL_BAR_SIDE_MARGIN,
+        left,
+        right,
         bottom: Math.max(bottom, PILL_BAR_GAP) + PILL_BAR_GAP,
       }}>
       <View
         accessibilityRole="tablist"
         style={[
           {
+            width: PILL_BAR_WIDTH,
+            maxWidth: PILL_BAR_MAX_WIDTH,
+            alignSelf: 'center',
             height: PILL_BAR_HEIGHT,
             borderRadius: radii.pill,
             backgroundColor: palette.wine,
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'space-between',
             paddingHorizontal: spacing.sm,
             borderCurve: 'continuous',
           },
@@ -74,6 +82,7 @@ export function FloatingPillBar({ items, activeKey, onSelect, onLongSelect }: Fl
             key={item.key}
             item={item}
             focused={item.key === activeKey}
+            stackLabel={stackLabel}
             onPress={() => onSelect(item.key)}
             onLongPress={onLongSelect ? () => onLongSelect(item.key) : undefined}
           />
@@ -86,30 +95,33 @@ export function FloatingPillBar({ items, activeKey, onSelect, onLongSelect }: Fl
 type PillBarTabProps = {
   item: PillBarItem;
   focused: boolean;
+  stackLabel: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 };
 
 const INACTIVE_ICON = 'rgba(250, 244, 237, 0.62)';
 
-function PillBarTab({ item, focused, onPress, onLongPress }: PillBarTabProps) {
+function PillBarTab({ item, focused, stackLabel, onPress, onLongPress }: PillBarTabProps) {
   const progress = useSharedValue(focused ? 1 : 0);
   const Icon = item.icon;
 
   useEffect(() => {
-    progress.value = withTiming(focused ? 1 : 0, { duration: motion.base });
+    progress.set(withTiming(focused ? 1 : 0, { duration: motion.base }));
   }, [focused, progress]);
 
   const pillStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
-      progress.value,
+      progress.get(),
       [0, 1],
       ['rgba(235, 193, 169, 0)', palette.nectar],
     ),
   }));
 
   return (
-    <Animated.View layout={LinearTransition.springify().damping(motion.spring.damping)}>
+    <Animated.View
+      layout={TAB_LAYOUT}
+      style={{ flexBasis: 0, flexGrow: focused ? 2 : 1, minWidth: states.minTouchTarget }}>
       <Pressable
         accessibilityRole="tab"
         accessibilityLabel={item.accessibilityLabel ?? item.label}
@@ -121,13 +133,12 @@ function PillBarTab({ item, focused, onPress, onLongPress }: PillBarTabProps) {
           style={[
             {
               height: PILL_BAR_HEIGHT - spacing.lg,
-              minWidth: PILL_BAR_HEIGHT - spacing.lg,
               borderRadius: radii.pill,
-              flexDirection: 'row',
+              flexDirection: stackLabel ? 'column' : 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingHorizontal: focused ? spacing.lg : spacing.md,
-              gap: spacing.sm,
+              paddingHorizontal: stackLabel ? spacing.xxs : focused ? spacing.sm : spacing.xs,
+              gap: stackLabel ? spacing.xxs : spacing.xs,
             },
             pillStyle,
           ]}>
@@ -137,14 +148,16 @@ function PillBarTab({ item, focused, onPress, onLongPress }: PillBarTabProps) {
             color={focused ? colors.textOnAccent : INACTIVE_ICON}
           />
           {focused ? (
-            <Animated.Text
-              entering={FadeIn.duration(motion.base)}
-              exiting={FadeOut.duration(motion.fast)}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}
-              style={[typography.label, { color: colors.textOnAccent }]}>
-              {item.label}
-            </Animated.Text>
+            <Animated.View entering={LABEL_ENTER} exiting={LABEL_EXIT} style={{ flexShrink: 1, maxWidth: '100%' }}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit={stackLabel}
+                minimumFontScale={0.85}
+                maxFontSizeMultiplier={1.3}
+                style={[typography.label, { color: colors.textOnAccent }]}>
+                {item.label}
+              </Text>
+            </Animated.View>
           ) : null}
         </Animated.View>
       </Pressable>

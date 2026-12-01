@@ -1,11 +1,3 @@
-import { PendingScreen } from '@/shared/ui';
+import { SellerDashboardScreen } from '@/features/products/presentation';
 
-export default function SellerDashboardRoute() {
-  return (
-    <PendingScreen
-      eyebrow="Panel"
-      title="Panel del vendedor"
-      description="Puedes consultar los datos de tu cuenta de vendedor desde Perfil."
-    />
-  );
-}
+export default SellerDashboardScreen;

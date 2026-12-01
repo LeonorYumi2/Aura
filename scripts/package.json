@@ -1,0 +1,11 @@
+{
+  "name": "aura-admin-scripts",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "node-appwrite": "32.5.0"
+  }
+}
