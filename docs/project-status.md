@@ -1,63 +1,77 @@
-# Estado del Proyecto — Aura
+# Estado del proyecto — Aura / Deber 6
 
-Última actualización: **Fase 4 — Chat contextualizado integrado**.
+Última actualización: cierre de registro Appwrite, pruebas de contratos y
+documentación académica. Proyecto sobre Expo SDK 57 y React Native 0.86.
 
-- Los chats de ambos roles, la asesoría de catálogo y las consultas recientes del vendedor consumen datos de Supabase. El hilo valida la conversación con la bandeja autorizada y sincroniza el historial al reconectar.
-- Pendiente de validación con dos cuentas reales y dispositivos: envío y recepción, aislamiento de conversaciones, reconexión, navegación y teclado.
+## Funcionalidad
 
-## Fase 2
+- Dos roles: cliente y vendedor; el cliente abre conversaciones vinculadas a
+  productos y ambos participantes envían y reciben mensajes.
+- Autenticación, rutas por rol, historial persistente, contadores de no leídos,
+  Presences/indicador de escritura, restauración y cierre de sesión.
+- Supabase sigue siendo proveedor alternativo y conserva su flujo de registro.
+- En Appwrite, el registro público no está habilitado. El login requiere una
+  cuenta aprovisionada previamente; el CTA de crear cuenta muestra un aviso y
+  el acceso directo a `/register` presenta la misma restricción. No se expone
+  una clave administrativa en el cliente.
+- La función Appwrite `aura-chat` con Presences y recibos de lectura está
+  desplegada y operativa según reporte de la desarrolladora.
 
-- Supabase Auth conectado con inicio de sesión, alta de clientes, restauración de sesión, perfil y cierre de sesión. La persistencia usa SQLite KV y la renovación nativa sigue el estado de la app.
-- El rol se lee de `public.profiles`. El registro envía el nombre al trigger de Supabase y el enrutamiento protege las áreas de cliente y vendedor.
-- Se añadieron formularios Amber Muse y un perfil común para ambos roles. La aplicación usa las variables públicas documentadas en `.env.example`.
-- TypeScript, Expo lint, Expo Doctor (21/21) y exportación web completados. En alojamiento web propio, servir la app con COEP y COOP para habilitar SQLite.
-- Cierre visual de Fase 2: icono Signature y splash nativo, cápsula del 82 %, encabezado de auth independiente, diálogo centrado y bienvenida de 1,5 s solo tras login explícito.
-- Pendiente de prueba manual con cuentas reales: alta de cliente, entrada de vendedor, arranque en frío, enlaces del rol opuesto y cierre de sesión.
+## Arquitectura y migración
 
----
+Domain mantiene entidades/contratos y Application conserva casos de uso
+independientes de proveedor. Data incluye adaptadores Supabase y Appwrite;
+Infrastructure contiene la sesión y Realtime Appwrite; `src/di/` decide qué
+implementación inyectar. Las pantallas y hooks de chat se conservaron: la
+migración se realizó mediante repositorios, mapeadores, sesión y composición.
 
-## 1. Avances completados en Fase 1
+La selección se hace con `EXPO_PUBLIC_CHAT_PROVIDER=supabase|appwrite`. En
+modo Appwrite la identidad principal y catálogo siguen en Supabase; el usuario
+debe tener una cuenta Appwrite existente con identidad y rol emparejados. La
+implementación de sesión Appwrite está limitada a Android. Revisa
+[README.md](../README.md) para el inventario comparado con `v1.0-supabase`,
+responsabilidades por capa y principios SOLID.
 
-- **Stack base sobre Expo SDK 57 (`~57.0.34`) y React Native `0.86.3`** conservando la versión instalada y `strict: true` en TypeScript.
-- **Integración de Uniwind + Tailwind CSS v4**: configuración de `metro.config.js` con `withUniwindConfig` y variables `@theme` en `src/global.css`.
-- **Tipografía e iconografía instaladas**: `Plus Jakarta Sans`, `Cormorant Garamond`, `lucide-react-native`, `react-native-svg` y `lottie-react-native` resueltas con `npx expo install` (sin `--force` ni `--legacy-peer-deps`).
-- **Sistema de diseño Amber Muse centralizado** en `src/shared/theme/` y componentes base reutilizables en `src/shared/ui/` (`AuraText`, `Button`, `TextField`, `Surface`, `Screen`, `ScentDiffusion`, `PendingScreen`).
-- **Navegación `FloatingPillBar` implementada**:
-  - Cápsula flotante `Wine` con pestaña activa `Nectar` (icono + etiqueta), transición Reanimated, accesibilidad (`tablist` / `tab`) e insets seguros para Android/iOS (`usePillBarInset`).
-  - Configuración diferenciada por rol:
-    - **Cliente** (`/client/*`): `Inicio`, `Explorar`, `Chats`, `Perfil`.
-    - **Vendedor** (`/seller/*`): `Panel`, `Productos`, `Consultas`, `Perfil`.
-  - Ocultación estructural en `(auth)/*` y en `chat/[conversationId]`.
-- **Primera pantalla visual (`WelcomeScreen`)**: composición editorial asimétrica con paleta Amber Muse, chips de las cuatro familias olfativas, difusión orgánica animada (`ScentDiffusion`), wordmark tipográfico temporal y CTA conectado a `/login` sin sesión simulada.
-- **Arquitectura Clean preparada** (`features/auth`, `features/products`, `features/chat`, `shared`, `infrastructure`, `di`) con contratos puros de dominio y limpieza del contenido de demostración inicial de Expo.
+## Evidencia de pruebas
 
----
+La desarrolladora reportó pruebas reales en **dos Android Development Build**:
+login de cliente y vendedor, apertura de conversaciones por producto,
+intercambio/persistencia Realtime, no leídos, indicador de escritura,
+restauración y cierre de sesión. Son pruebas manuales reportadas, no resultados
+de los tests automatizados ni verificaciones repetidas en este cierre.
 
-## 2. Compatibilidad de backends
+Pruebas automatizadas incluidas:
 
-- **Supabase (`@supabase/supabase-js`) en SDK 57**:
-  - Requiere `react-native-url-polyfill/auto` para conexiones WebSocket (`wss://`) de Supabase Realtime.
-  - Requiere adaptador de almacenamiento explícito (`expo-sqlite` KV-store o `expo-secure-store`) y `detectSessionInUrl: false` porque `localStorage` no existe en el runtime nativo.
-- **Appwrite en SDK 57**:
-  - `react-native-appwrite` presenta historial de fricción con `expo-file-system` (migración de APIs clásicas a `expo-file-system/legacy` desde SDK 54+) y advertencias de dependencias duplicadas en `expo-doctor`.
-  - Mitigación prevista para la fase de migración: dado que Aura no sube archivos multimedia desde el cliente, evaluar el SDK `appwrite` universal sobre `fetch`/WebSocket nativo o validar `react-native-appwrite` contra `npx expo-doctor` manteniendo toda referencia encapsulada dentro de `features/*/data` e `infrastructure/`.
+- `tests/chat-contract.test.mjs`: casos de uso, contratos con dobles,
+  validaciones, delegación, normalización, y propagación de errores.
+- `functions/aura-chat/test/chat-handler.test.mjs`: pruebas unitarias de la
+  función con dobles locales; no invocan recursos Appwrite.
+- `npx tsc --noEmit` y `npx expo lint`: chequeos estáticos.
 
----
+Resultado en este cierre: TypeScript **pass**, Expo lint **pass**, casos de uso
+y contrato **5/5**, pruebas de `aura-chat` **20/20**, `git diff --check` **pass**
+y `node --check export_context.js` **pass**. Expo Doctor quedó **20/21**: su
+única observación es que React Native Directory marca `react-native-appwrite`
+como no probado en New Architecture; no es una prueba de fallo en ejecución.
+Expo lint imprimió únicamente los
+nombres de variables del entorno que Expo carga; no se consultó ni imprimió
+ningún valor de `.env`. Git emitió avisos de conversión LF/CRLF de Windows, no
+errores de whitespace.
 
-## 3. Verificaciones ejecutadas
+Los dobles y el typecheck aportan evidencia de compatibilidad de contrato, pero
+no prueban equivalencia semántica completa entre implementaciones ni sustituyen
+la prueba real en dispositivos.
 
-> Nota de transparencia: solo se registran verificaciones efectivamente corridas por CLI en este entorno; **no** se ejecutó prueba manual interactiva en dispositivo físico ni emulador Android/iOS durante esta sesión automatizada.
+## Checklist manual pendiente tras los cambios de registro
 
-- `npx tsc --noEmit`: ejecutado — **0 errores**.
-- `npx expo lint`: ejecutado — **0 errores y 0 advertencias** (`eslint.config.js` con `eslint-config-expo/flat`).
-- `npx expo-doctor`: ejecutado — **21/21 comprobaciones superadas** sin incidencias detectadas.
-- `npx expo start`: ejecutado — servidor Metro activo (`packager-status:running`) y compilación completa del bundle inicial de Android (`HTTP 200`, ~14.0 MB) incluyendo Expo Router, fuentes y Uniwind (`uniwind-types.d.ts` generado).
+1. En un build Supabase, confirmar que «Crear cuenta» abre el formulario y que
+   `/register` conserva el registro existente.
+2. En un build Appwrite, confirmar el aviso en login y en navegación directa a
+   `/register`, sin alterar el login.
+3. En ambos builds, revisar legibilidad, VoiceOver/TalkBack y pantallas
+   compactas.
+4. Si se cambia la configuración EAS, confirmar qué valor de
+   `EXPO_PUBLIC_CHAT_PROVIDER` quedó incorporado en el bundle.
 
----
-
-## 4. Pendientes reales para siguientes fases
-
-1. **Identidad Signature**: verificar el icono adaptativo y el splash en una compilación nativa.
-2. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
-3. **Migración posterior**: implementar el adaptador Appwrite conservando los contratos del chat.
-4. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.
+No se ejecutaron builds, despliegues ni operaciones remotas que modifiquen
+recursos; tampoco se instalaron dependencias.

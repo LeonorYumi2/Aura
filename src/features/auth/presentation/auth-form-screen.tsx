@@ -26,12 +26,19 @@ import { colors, fontFamily, radii, spacing, states } from '@/shared/theme';
 import { AuraText, Button, ScentDiffusion, Surface, TextField } from '@/shared/ui';
 
 import { authErrorMessage } from './auth-error-message';
+import { RegistrationAccessNotice } from './registration-access-notice';
 import { useSession } from './session-provider';
 
 type Fields = { fullName: string; email: string; password: string };
 type FieldErrors = Partial<Fields>;
 
-export function AuthFormScreen({ mode }: { mode: 'login' | 'register' }) {
+export function AuthFormScreen({
+  mode,
+  registrationAvailable = true,
+}: {
+  mode: 'login' | 'register';
+  registrationAvailable?: boolean;
+}) {
   const { state, signIn, registerClient } = useSession();
   const isRegistration = mode === 'register';
   const reduceMotion = useReducedMotion();
@@ -463,45 +470,49 @@ export function AuthFormScreen({ mode }: { mode: 'login' | 'register' }) {
                         onPress={submit}
                       />
 
-                      <View
-                        style={{
-                          flexDirection: 'row',
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: spacing.xs + 2,
-                          paddingTop: isShort ? 12 : 14,
-                          borderTopWidth: 1,
-                          borderColor: colors.border,
-                        }}>
-                        <AuraText
-                          variant="caption"
-                          tone="secondary"
-                          style={{ fontSize: isLarge ? 14 : 13 }}>
-                          {isRegistration ? '¿Ya tienes una cuenta?' : '¿Primera vez en Aura?'}
-                        </AuraText>
-                        <Pressable
-                          accessibilityRole="link"
-                          disabled={busy}
-                          hitSlop={states.hitSlop}
-                          onPress={() => {
-                            if (isRegistration) router.dismissTo('/login');
-                            else router.push('/register');
-                          }}
-                          style={({ pressed }) => ({
-                            minHeight: 40,
+                      {registrationAvailable ? (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
                             justifyContent: 'center',
-                            paddingHorizontal: spacing.xs,
-                            opacity: pressed ? states.pressedOpacity : 1,
-                          })}>
+                            gap: spacing.xs + 2,
+                            paddingTop: isShort ? 12 : 14,
+                            borderTopWidth: 1,
+                            borderColor: colors.border,
+                          }}>
                           <AuraText
-                            variant="label"
-                            tone="accent"
-                            style={{ fontSize: isLarge ? 14.5 : 14 }}>
-                            {isRegistration ? 'Inicia sesión' : 'Crea tu cuenta'}
+                            variant="caption"
+                            tone="secondary"
+                            style={{ fontSize: isLarge ? 14 : 13 }}>
+                            {isRegistration ? '¿Ya tienes una cuenta?' : '¿Primera vez en Aura?'}
                           </AuraText>
-                        </Pressable>
-                      </View>
+                          <Pressable
+                            accessibilityRole="link"
+                            disabled={busy}
+                            hitSlop={states.hitSlop}
+                            onPress={() => {
+                              if (isRegistration) router.dismissTo('/login');
+                              else router.push('/register');
+                            }}
+                            style={({ pressed }) => ({
+                              minHeight: 40,
+                              justifyContent: 'center',
+                              paddingHorizontal: spacing.xs,
+                              opacity: pressed ? states.pressedOpacity : 1,
+                            })}>
+                            <AuraText
+                              variant="label"
+                              tone="accent"
+                              style={{ fontSize: isLarge ? 14.5 : 14 }}>
+                              {isRegistration ? 'Inicia sesión' : 'Crea tu cuenta'}
+                            </AuraText>
+                          </Pressable>
+                        </View>
+                      ) : (
+                        <RegistrationAccessNotice compact />
+                      )}
                     </View>
                   </Surface>
                 </Animated.View>

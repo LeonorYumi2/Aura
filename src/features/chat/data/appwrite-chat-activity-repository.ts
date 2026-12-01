@@ -1,14 +1,20 @@
-import { Channel, ID, Permission, Role, type Models } from 'react-native-appwrite';
+import { Channel, ID, type Models } from 'react-native-appwrite';
 
 import { appwriteChatSession } from '@/infrastructure/appwrite-chat-session';
 
 import type { ChatActivityRepository, ConversationUnread, TypingEvent } from '../domain/chat-activity';
 import { ChatError, type RealtimeConnection, type Unsubscribe } from '../domain/chat';
-import { CONVERSATIONS, ensureChatRequest, MESSAGES, READS, runChatFunction } from './appwrite-chat-gateway';
+import {
+  ChatFunctionError,
+  CONVERSATIONS,
+  ensureChatRequest,
+  MESSAGES,
+  READS,
+  runChatFunction,
+} from './appwrite-chat-gateway';
 import { counterpart, mapActorId, readConversationRow, type ConversationRow } from './appwrite-chat-mappers';
 
 const READS_ENABLED = process.env.EXPO_PUBLIC_APPWRITE_CHAT_READS === 'true';
-const PRESENCE_TTL_MS = 10_000;
 const unavailable = () => new ChatError(
   'unavailable', 'Los recibos de lectura de Appwrite aún no están habilitados.',
 );
@@ -85,27 +91,23 @@ export class AppwriteChatActivityRepository implements ChatActivityRepository {
         if (!isTyping && !announced) continue;
 
         try {
-          if (isTyping) {
-            // The recipient is derived from the authorized conversation, never a route param.
-            announced = true;
-            await context.presences.upsert({
-              presenceId,
-              status: 'typing',
-              expiresAt: new Date(Date.now() + PRESENCE_TTL_MS).toISOString(),
-              metadata: { conversationId },
-              permissions: [
-                Permission.read(Role.user(peer)),
-                Permission.read(Role.user(context.identity.appwriteId)),
-                Permission.update(Role.user(context.identity.appwriteId)),
-                Permission.delete(Role.user(context.identity.appwriteId)),
-              ],
-            });
-          } else {
-            await context.presences.delete({ presenceId });
-            announced = false;
+          await runChatFunction(context, {
+            operation: 'setTypingStatus',
+            conversationId,
+            presenceId,
+            isTyping,
+          });
+          announced = isTyping;
+        } catch (error) {
+          if (__DEV__) {
+            const code = error instanceof ChatFunctionError
+              ? error.status
+              : error instanceof ChatError ? error.code : 'unknown';
+            const reason = error instanceof ChatFunctionError ? error.reason : undefined;
+            console.warn(
+              `[Aura] Appwrite typing update failed (code=${code}${reason ? `, reason=${reason}` : ''}).`,
+            );
           }
-        } catch {
-          // The receiver's inactivity timer and server expiry clear stale presence.
         }
       }
       publishing = false;

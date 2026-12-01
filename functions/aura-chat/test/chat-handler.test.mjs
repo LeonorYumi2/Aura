@@ -13,6 +13,12 @@ const EXPECTED_READ_PERMISSIONS = [
   Permission.read(Role.user(CLIENT_ID)),
   Permission.read(Role.user(SELLER_ID)),
 ];
+const EXPECTED_CLIENT_TYPING_PERMISSIONS = [
+  Permission.read(Role.user(SELLER_ID)),
+  Permission.read(Role.user(CLIENT_ID)),
+  Permission.update(Role.user(CLIENT_ID)),
+  Permission.delete(Role.user(CLIENT_ID)),
+];
 
 const productMapping = Array.from({ length: 8 }, (_, index) => ({
   supabaseProductId: `10000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
@@ -68,6 +74,8 @@ function createHarness({
   extraTable = {},
   createRow = null,
   transactionCalls = [],
+  presenceRows = new Map(),
+  presenceCalls = [],
 } = {}) {
   const conversationRows = conversations ?? (conversation ? [conversation] : []);
   const tablesDB = {
@@ -139,10 +147,28 @@ function createHarness({
       labels: userId === SELLER_ID ? ['seller'] : labels,
     }),
   };
+  const presences = {
+    get: async ({ presenceId }) => {
+      const presence = presenceRows.get(presenceId);
+      if (!presence) throw Object.assign(new Error('missing'), { code: 404 });
+      return presence;
+    },
+    upsert: async (params) => {
+      presenceCalls.push({ method: 'upsert', ...params });
+      const presence = { ...params, $id: params.presenceId };
+      presenceRows.set(params.presenceId, presence);
+      return presence;
+    },
+    delete: async ({ presenceId }) => {
+      presenceCalls.push({ method: 'delete', presenceId });
+      presenceRows.delete(presenceId);
+    },
+  };
   const services = {
     account: { get: async () => ({ $id: accountId, name: 'Authenticated Account' }) },
     users,
     tablesDB,
+    presences,
   };
   const handler = createChatHandler({
     createServices: () => services,
@@ -156,6 +182,8 @@ function createHarness({
     tablesDB,
     users,
     services,
+    presenceRows,
+    presenceCalls,
     transactionCalls,
     readReceipts,
     messages,
@@ -337,6 +365,119 @@ test('sends a participant-only message and updates activity in one transaction',
     calls.find((call) => call.method === 'updateTransaction' && call.commit),
     { method: 'updateTransaction', transactionId: 'transaction-1', commit: true },
   );
+});
+
+test('publishes private typing presence for the authenticated conversation participant', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const harness = createHarness({ conversation });
+
+  const started = await harness.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'typing-presence-1',
+      isTyping: true,
+    })),
+  );
+
+  assert.equal(started.status, 200);
+  assert.deepEqual(started.body, { isTyping: true });
+  assert.deepEqual(harness.presenceCalls[0], {
+    method: 'upsert',
+    presenceId: 'typing-presence-1',
+    userId: CLIENT_ID,
+    status: 'typing',
+    expiresAt: '2026-01-02T03:04:15.000Z',
+    metadata: { conversationId: CONVERSATION_ID },
+    permissions: EXPECTED_CLIENT_TYPING_PERMISSIONS,
+  });
+
+  const refreshed = await harness.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'typing-presence-1',
+      isTyping: true,
+    })),
+  );
+  assert.equal(refreshed.status, 200);
+  assert.equal(harness.presenceCalls[1].method, 'upsert');
+
+  const stopped = await harness.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'typing-presence-1',
+      isTyping: false,
+    })),
+  );
+
+  assert.equal(stopped.status, 200);
+  assert.deepEqual(stopped.body, { isTyping: false });
+  assert.deepEqual(harness.presenceCalls[2], {
+    method: 'delete',
+    presenceId: 'typing-presence-1',
+  });
+  assert.equal(harness.presenceRows.has('typing-presence-1'), false);
+
+  const seller = createHarness({ conversation, accountId: SELLER_ID });
+  const sellerStarted = await seller.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'seller-typing-presence',
+      isTyping: true,
+    }, SELLER_ID)),
+  );
+  assert.equal(sellerStarted.status, 200);
+  assert.deepEqual(seller.presenceCalls[0].permissions, [
+    Permission.read(Role.user(CLIENT_ID)),
+    Permission.read(Role.user(SELLER_ID)),
+    Permission.update(Role.user(SELLER_ID)),
+    Permission.delete(Role.user(SELLER_ID)),
+  ]);
+});
+
+test('rejects typing presence for a nonparticipant and rejects a presence ID owned elsewhere', async () => {
+  const conversation = {
+    $id: CONVERSATION_ID,
+    product_id: PRODUCT_ID,
+    client_id: CLIENT_ID,
+    seller_id: SELLER_ID,
+  };
+  const outsiderId = 'unrelated-client';
+  const outsider = createHarness({ conversation, accountId: outsiderId });
+  const denied = await outsider.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'typing-presence-1',
+      isTyping: true,
+    }, outsiderId)),
+  );
+
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.error, 'conversation_access_denied');
+  assert.equal(outsider.presenceCalls.length, 0);
+
+  const collision = createHarness({
+    conversation,
+    presenceRows: new Map([['typing-presence-1', {
+      userId: SELLER_ID,
+      metadata: { conversationId: CONVERSATION_ID },
+    }]]),
+  });
+  const collisionResponse = await collision.handler(
+    createContext(createRequest('setTypingStatus', {
+      conversationId: CONVERSATION_ID,
+      presenceId: 'typing-presence-1',
+      isTyping: true,
+    })),
+  );
+
+  assert.equal(collisionResponse.status, 403);
+  assert.equal(collisionResponse.body.error, 'presence_access_denied');
+  assert.equal(collision.presenceCalls.length, 0);
 });
 
 test('allows the configured seller and denies an unrelated labeled client', async () => {

@@ -4,6 +4,7 @@ import {
   Client,
   ID,
   Permission,
+  Presences,
   Query,
   Role,
   TablesDB,
@@ -170,6 +171,7 @@ function createRuntimeServices(req) {
     account: new Account(userClient),
     users: new Users(adminClient),
     tablesDB: new TablesDB(adminClient),
+    presences: new Presences(adminClient),
   };
 }
 
@@ -179,6 +181,7 @@ function validateRequestBody(body) {
     ![
       'createOrGetConversation',
       'sendMessage',
+      'setTypingStatus',
       'listUnreadCounts',
       'markMessagesRead',
     ].includes(body.operation)
@@ -883,6 +886,71 @@ async function sendMessage({
   };
 }
 
+async function setTypingStatus({
+  body,
+  user,
+  tablesDB,
+  presences,
+  databaseId,
+  products,
+  clock,
+}) {
+  const conversationId = requireIdentifier(
+    body.conversationId,
+    APPWRITE_ID_PATTERN,
+    'invalid_conversation_id',
+  );
+  const presenceId = requireIdentifier(
+    body.presenceId,
+    APPWRITE_ID_PATTERN,
+    'invalid_presence_id',
+  );
+  if (typeof body.isTyping !== 'boolean') {
+    throw new ChatError(400, 'invalid_typing_status');
+  }
+
+  const conversation = await getConversation(tablesDB, databaseId, conversationId);
+  const product = products.find((entry) => entry.supabaseProductId === conversation.product_id);
+  authorizeParticipant(user, conversation, product);
+  const peerId = user.id === conversation.client_id
+    ? conversation.seller_id
+    : conversation.client_id;
+
+  let existing;
+  try {
+    existing = await presences.get({ presenceId });
+  } catch (cause) {
+    if (Number(cause?.code) !== 404) throw cause;
+  }
+
+  if (existing && (
+    existing.userId !== user.id ||
+    existing.metadata?.conversationId !== conversationId
+  )) {
+    throw new ChatError(403, 'presence_access_denied');
+  }
+
+  if (!body.isTyping) {
+    if (existing) await presences.delete({ presenceId });
+    return false;
+  }
+
+  await presences.upsert({
+    presenceId,
+    userId: user.id,
+    status: 'typing',
+    expiresAt: new Date(clock().getTime() + 10_000).toISOString(),
+    metadata: { conversationId },
+    permissions: [
+      Permission.read(Role.user(peerId)),
+      Permission.read(Role.user(user.id)),
+      Permission.update(Role.user(user.id)),
+      Permission.delete(Role.user(user.id)),
+    ],
+  });
+  return true;
+}
+
 export function createChatHandler({
   createServices = createRuntimeServices,
   loadConfiguration = readRuntimeConfiguration,
@@ -942,6 +1010,19 @@ export function createChatHandler({
           error,
         });
         return res.json({ message }, 201);
+      }
+
+      if (body.operation === 'setTypingStatus') {
+        const isTyping = await setTypingStatus({
+          body,
+          user,
+          tablesDB: services.tablesDB,
+          presences: services.presences,
+          databaseId: configuration.databaseId,
+          products: configuration.products,
+          clock,
+        });
+        return res.json({ isTyping }, 200);
       }
 
       if (body.operation === 'listUnreadCounts') {

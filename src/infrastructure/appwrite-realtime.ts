@@ -1,4 +1,4 @@
-import { Realtime, type Client } from 'react-native-appwrite';
+import { AppwriteException, Realtime, type Client } from 'react-native-appwrite';
 
 import type { RealtimeConnection, Unsubscribe } from '@/features/chat/domain/chat';
 
@@ -13,7 +13,12 @@ export class AppwriteRealtime {
     this.realtime = new Realtime(client);
     this.realtime.onOpen(() => this.updateConnection(true));
     this.realtime.onClose(() => this.updateConnection(false));
-    this.realtime.onError(() => this.updateConnection(false));
+    this.realtime.onError((_error, statusCode) => {
+      if (__DEV__) {
+        console.warn(`[Aura] Appwrite Realtime transport error (status=${statusCode ?? 'unknown'}).`);
+      }
+      this.updateConnection(false);
+    });
   }
 
   subscribe<T>(
@@ -42,7 +47,11 @@ export class AppwriteRealtime {
       registered = true;
       if (this.connected) notify('connected');
       this.scheduleReconciliation();
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      if (__DEV__ && channels.some((channel) => channel === 'presences' || channel.startsWith('presences.'))) {
+        const code = error instanceof AppwriteException ? error.code : 'unknown';
+        console.warn(`[Aura] Appwrite presence subscription failed (code=${code}).`);
+      }
       if (active && !this.closed) onConnection?.('disconnected');
     });
 

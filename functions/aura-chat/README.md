@@ -70,6 +70,27 @@ Respuesta `201`:
 }
 ```
 
+### Publicar estado de escritura
+
+La función toma el usuario del JWT y obtiene el otro participante de la
+conversación autorizada. El cliente no envía IDs de participante ni permisos.
+
+Solicitud:
+
+```json
+{
+  "operation": "setTypingStatus",
+  "conversationId": "ID de fila Appwrite",
+  "presenceId": "ID único de Presence",
+  "isTyping": true
+}
+```
+
+La respuesta es `200` con `{"isTyping":true}` o `{"isTyping":false}`. Cada
+Presence se limita a lectura por los dos participantes; solo el propietario
+puede actualizarla o eliminarla. Al dejar de escribir se elimina y, si el
+cliente se desconecta abruptamente, expira en diez segundos.
+
 Los errores usan `{ "error": "<code>" }` con estado HTTP apropiado. Los códigos de validación/autorización incluyen `unauthenticated`, `role_not_authorized`, `product_not_found`, `conversation_not_found`, `conversation_access_denied`, `invalid_message_content` y `table_security_misconfigured`. Nunca envíes `clientId`, `sellerId`, roles o metadatos como fuente de autoridad.
 
 La función asigna a conversaciones y mensajes únicamente permisos de lectura para ambos participantes. Actualiza el mensaje y `updated_at` en una transacción, verifica Row Security y permisos de tabla vacíos, y usa el índice único de conversación para deduplicar.
@@ -99,7 +120,7 @@ Configura la función:
 | Entrypoint | `index.mjs` |
 | Build command | `npm install --omit=dev` |
 | Execute access | `users` para invocación autenticada por SDK |
-| Scopes de la clave efímera | `databases.read`, `databases.write`, `users.read` |
+| Scopes de la clave efímera | `databases.read`, `databases.write`, `users.read`, `presences.read`, `presences.write` |
 
 Variables manuales:
 
@@ -187,7 +208,7 @@ conserva:
 | Entrypoint | `index.mjs` |
 | Build command | `npm install --omit=dev` |
 | Variables manuales | `AURA_CHAT_DATABASE_ID=aura-db`; `AURA_CHAT_PRODUCTS_JSON` = contenido completo de `catalog-mapping.example.json` |
-| Scopes de la clave dinámica | `databases.read`, `databases.write`, `users.read` |
+| Scopes de la clave dinámica | `databases.read`, `databases.write`, `users.read`, `presences.read`, `presences.write` |
 | Execute access | `Users` |
 
 `APPWRITE_FUNCTION_API_ENDPOINT`, `APPWRITE_FUNCTION_PROJECT_ID` y la clave
