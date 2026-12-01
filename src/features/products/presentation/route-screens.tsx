@@ -1,6 +1,9 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef } from 'react';
 
 import { useSession } from '@/features/auth/presentation/session-provider';
+import { formatInboxTimestamp } from '@/features/chat/presentation/chat-view-types';
+import { useConversations, useOpenConversation } from '@/features/chat/presentation/use-chat';
 import type { Fragrance } from '@/features/products/domain/fragrance';
 
 import { CatalogView } from './catalog-view';
@@ -13,11 +16,8 @@ import {
   type FragranceDetailItem,
   OLFACTORY_FAMILY_ORDER,
   type OlfactoryFamilyKey,
-  type SellerConversationPreview,
 } from './product-view-types';
 import { SellerDashboardView } from './seller-dashboard-view';
-
-const EMPTY_CONVERSATIONS: readonly SellerConversationPreview[] = [];
 
 function toCatalogItem(fragrance: Fragrance): FragranceCatalogItem {
   return {
@@ -143,6 +143,16 @@ export function SellerDashboardScreen() {
   const { state } = useSession();
   const sellerName = state.status === 'authenticated' ? state.user.displayName : '';
   const productsQuery = useCatalog();
+  const focused = useIsFocused();
+  const inbox = useConversations({ enabled: focused && state.status === 'authenticated' && state.user.role === 'seller' });
+  const recentConversations = inbox.data.slice(0, 4).map((conversation) => ({
+    id: conversation.id,
+    clientName: conversation.counterpartName,
+    productName: conversation.productName,
+    productImageKey: conversation.productImageKey,
+    lastMessagePreview: conversation.lastMessage,
+    updatedAtLabel: formatInboxTimestamp(conversation.lastMessageAt ?? conversation.updatedAt),
+  }));
 
   return (
     <SellerDashboardView
@@ -151,9 +161,10 @@ export function SellerDashboardScreen() {
       productsLoading={productsQuery.status === 'loading'}
       productsError={productsQuery.status === 'error' ? productsQuery.error : null}
       onRetryProducts={productsQuery.retry}
-      recentConversations={EMPTY_CONVERSATIONS}
-      conversationsLoading={false}
-      conversationsError={null}
+      recentConversations={recentConversations}
+      conversationsLoading={inbox.status === 'loading' && inbox.data.length === 0}
+      conversationsError={inbox.error?.message}
+      onRetryConversations={inbox.retry}
       onOpenProfile={() => router.push('/seller/profile')}
       onOpenProducts={() => router.push('/seller/products')}
       onOpenInquiries={() => router.push('/seller/inquiries')}
@@ -194,7 +205,34 @@ export function SellerProductsScreen() {
 export function FragranceDetailScreen() {
   const { state } = useSession();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const detailQuery = useProductDetail(state.status === 'authenticated' ? id : undefined);
+  const userId = state.status === 'authenticated' ? state.user.id : null;
+  const detailQuery = useProductDetail(userId ? id : undefined);
+  const { openForProduct, isOpening, openError } = useOpenConversation();
+  const activeRequest = useRef<{ opening: boolean } | null>(null);
+
+  useFocusEffect(useCallback(() => {
+    if (!userId || !id) return;
+    activeRequest.current = { opening: false };
+    return () => { activeRequest.current = null; };
+  }, [id, userId]));
+
+  async function consultAdvisor(product: FragranceDetailItem) {
+    const request = activeRequest.current;
+    if (!request || request.opening) return;
+    request.opening = true;
+    try {
+      const conversation = await openForProduct(product.id);
+      if (activeRequest.current === request) {
+        router.push({
+          pathname: '/chat/[conversationId]',
+          params: { conversationId: conversation.id },
+        });
+      }
+    } catch {
+      // The hook exposes the error for the existing action area.
+      request.opening = false;
+    }
+  }
 
   if (state.status === 'loading') return null;
   if (state.status !== 'authenticated') return <Redirect href="/login" />;
@@ -212,6 +250,9 @@ export function FragranceDetailScreen() {
       error={detailQuery.status === 'error' ? detailQuery.error : null}
       onRetry={hasProductId ? detailQuery.retry : undefined}
       showAdvisorAction={state.user.role === 'client'}
+      consultingAdvisor={isOpening}
+      advisorError={openError?.message}
+      onConsultAdvisor={state.user.role === 'client' ? consultAdvisor : undefined}
       onBack={() => {
         if (router.canGoBack()) router.back();
         else {

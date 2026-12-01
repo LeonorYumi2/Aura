@@ -9,6 +9,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { authUseCases } from '@/di/auth';
 import { SessionProblemScreen } from '@/features/auth/presentation/session-problem-screen';
 import { SessionProvider, useSession } from '@/features/auth/presentation/session-provider';
+import { ChatUnreadProvider } from '@/features/chat/presentation/chat-unread-provider';
 import { colors, useAuraFonts } from '@/shared/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -72,7 +73,9 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <SessionProvider auth={authUseCases}>
-      <RootNavigator />
+      <ChatUnreadProvider>
+        <RootNavigator />
+      </ChatUnreadProvider>
     </SessionProvider>
   );
 }

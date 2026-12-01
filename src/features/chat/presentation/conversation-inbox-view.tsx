@@ -7,11 +7,11 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react-native';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  EntranceBlock,
   PerfumeStudioFrame,
   ShimmerBlock,
   TactileCard,
@@ -38,6 +38,7 @@ export type ConversationInboxViewProps = {
   conversations: readonly ConversationInboxItem[];
   loading?: boolean;
   error?: string | null;
+  connectionNotice?: string | null;
   onRetry?: () => void;
   onSelectConversation: (conversation: ConversationInboxItem) => void;
   /** Optional catalog shortcut rendered on the client inbox intro & empty state. */
@@ -50,6 +51,7 @@ export function ConversationInboxView({
   conversations,
   loading = false,
   error = null,
+  connectionNotice = null,
   onRetry,
   onSelectConversation,
   onExploreCatalog,
@@ -57,7 +59,6 @@ export function ConversationInboxView({
 }: ConversationInboxViewProps) {
   const { width } = useWindowDimensions();
   const tabBarInset = usePillBarInset();
-  const reduceMotion = useReducedMotion();
 
   const horizontalPadding = width >= 640 ? spacing.xl : 18;
   const maxContainerWidth = 720;
@@ -73,11 +74,11 @@ export function ConversationInboxView({
           flexGrow: 1,
           paddingHorizontal: horizontalPadding,
           paddingTop: spacing.xs + 2,
-          paddingBottom: withTabBar ? tabBarInset : spacing.xxl,
+          paddingBottom: withTabBar ? tabBarInset + spacing.xl : spacing.xxl,
         }}>
         <View style={{ width: '100%', maxWidth: maxContainerWidth, alignSelf: 'center', gap: 18 }}>
           {/* Block 1: Editorial Amber Muse Header */}
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(340)}>
+          <EntranceBlock variant="fade" duration={340}>
             <View style={{ gap: spacing.xs }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2 }}>
                 <AuraText
@@ -136,10 +137,10 @@ export function ConversationInboxView({
                 ) : null}
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 2: Role-Specific Introductory Identity Card */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(360).delay(50)}>
+          <EntranceBlock duration={360} delay={50}>
             {isClient ? (
               <View
                 style={[
@@ -275,7 +276,24 @@ export function ConversationInboxView({
                 </View>
               </View>
             )}
-          </Animated.View>
+          </EntranceBlock>
+
+          {connectionNotice && !error ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <AuraText variant="caption" tone="secondary" accessibilityLiveRegion="polite" style={{ flex: 1 }}>
+                {connectionNotice}
+              </AuraText>
+              {onRetry ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Actualizar conversaciones"
+                  hitSlop={spacing.sm}
+                  onPress={onRetry}>
+                  <RefreshCw size={18} color={colors.primary} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* Block 3: Loading Skeleton, Error + Retry, Animated SVG Empty State, or List */}
           {loading ? (
@@ -334,7 +352,7 @@ export function ConversationInboxView({
               ) : null}
             </View>
           ) : conversations.length === 0 ? (
-            <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(90)}>
+            <EntranceBlock duration={380} delay={90}>
               <View
                 style={{
                   borderRadius: radii.xl,
@@ -388,22 +406,19 @@ export function ConversationInboxView({
                   </View>
                 ) : null}
               </View>
-            </Animated.View>
+            </EntranceBlock>
           ) : (
             <View style={{ gap: 12 }}>
               {conversations.map((item, index) => (
-                <Animated.View
+                <EntranceBlock
                   key={item.id}
-                  entering={
-                    reduceMotion
-                      ? undefined
-                      : FadeInDown.duration(320).delay(Math.min(index * 45, 240))
-                  }>
+                  duration={320}
+                  delay={Math.min(index * 45, 240)}>
                   <ConversationInboxCard
                     item={item}
                     onPress={() => onSelectConversation(item)}
                   />
-                </Animated.View>
+                </EntranceBlock>
               ))}
             </View>
           )}
@@ -420,6 +435,7 @@ function ConversationInboxCard({
   item: ConversationInboxItem;
   onPress: () => void;
 }) {
+  const unread = item.unreadCount ?? 0;
   const timeLabel = formatInboxTimestamp(item.lastMessageAt ?? item.updatedAt);
   const familyAccent = item.productFamily ? familyAccents[item.productFamily] : null;
   const productLabel = item.productBrand
@@ -431,7 +447,7 @@ function ConversationInboxCard({
   return (
     <TactileCard
       accessibilityRole="button"
-      accessibilityLabel={`Conversación con ${item.counterpartName} sobre ${item.productName}`}
+      accessibilityLabel={`Conversación con ${item.counterpartName} sobre ${item.productName}${unread ? `, ${unread} sin leer` : ''}`}
       onPress={onPress}
       style={[
         {
@@ -483,6 +499,20 @@ function ConversationInboxCard({
             {item.counterpartName}
           </AuraText>
 
+          {unread > 0 ? (
+            <View
+              style={{
+                minWidth: 20,
+                paddingHorizontal: spacing.xs,
+                borderRadius: radii.pill,
+                backgroundColor: colors.primary,
+                alignItems: 'center',
+              }}>
+              <AuraText variant="caption" tone="inverse" style={{ fontSize: 11, lineHeight: 20 }}>
+                {unread > 99 ? '99+' : unread}
+              </AuraText>
+            </View>
+          ) : null}
           {timeLabel ? (
             <AuraText variant="caption" tone="muted" style={{ fontSize: 12 }}>
               {timeLabel}
@@ -493,7 +523,7 @@ function ConversationInboxCard({
         <View
           style={{
             alignSelf: 'flex-start',
-            borderRadius: radii.pill,
+            borderRadius: radii.md,
             backgroundColor: familyAccent ? familyAccent.soft : colors.surface,
             paddingHorizontal: 10,
             paddingVertical: 3,
@@ -501,10 +531,10 @@ function ConversationInboxCard({
           }}>
           <AuraText
             variant="caption"
-            numberOfLines={1}
             style={{
               fontFamily: fontFamily.sansSemiBold,
               fontSize: 11.5,
+              lineHeight: 16,
               color: familyAccent ? familyAccent.strong : colors.accent,
             }}>
             {productLabel}

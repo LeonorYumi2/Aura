@@ -1,7 +1,6 @@
 import { AlertCircle, ArrowUpRight, Check, RefreshCw, Search, Sparkles, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -18,6 +17,7 @@ import {
 import { AuraText, Button, usePillBarInset } from '@/shared/ui';
 
 import {
+  EntranceBlock,
   FamilyBadge,
   GenderTag,
   PerfumeStudioFrame,
@@ -73,14 +73,13 @@ export function CatalogView({
   eyebrow = 'Catálogo Aura',
   title = 'Explorar esencias',
   subtitle = 'Filtra por género, familia olfativa o casa perfumista.',
-  emptyCatalogMessage = 'Las fragancias del catálogo aparecerán aquí en cuanto estén sincronizadas.',
+  emptyCatalogMessage = 'No hay fragancias disponibles en este momento.',
   showGenderFilter = true,
   withTabBar = true,
 }: CatalogViewProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tabBarInset = usePillBarInset();
-  const reduceMotion = useReducedMotion();
 
   const [internalQuery, setInternalQuery] = useState(initialQuery);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -150,11 +149,11 @@ export function CatalogView({
           flexGrow: 1,
           paddingHorizontal: horizontalPadding,
           paddingTop: spacing.sm + 2,
-          paddingBottom: withTabBar ? tabBarInset : spacing.xxl,
+          paddingBottom: withTabBar ? tabBarInset + spacing.xl : spacing.xxl,
         }}>
         <View style={{ width: '100%', maxWidth: maxContainerWidth, alignSelf: 'center', gap: 16 }}>
           {/* Editorial Header */}
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(340)}>
+          <EntranceBlock variant="fade" duration={340}>
             <View style={{ gap: spacing.xs }}>
               <AuraText variant="overline" tone="accent">
                 {eyebrow}
@@ -194,10 +193,10 @@ export function CatalogView({
                 {subtitle}
               </AuraText>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Search Input by Name & Brand */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(360).delay(50)}>
+          <EntranceBlock duration={360} delay={50}>
             <View
               style={[
                 {
@@ -251,10 +250,10 @@ export function CatalogView({
                 </Pressable>
               ) : null}
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Combinable Filters: Gender Segmented Track + Olfactory Family Chips */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(90)}>
+          <EntranceBlock duration={380} delay={90}>
             <View style={{ gap: 12 }}>
               {showGenderFilter ? (
                 <View
@@ -374,7 +373,7 @@ export function CatalogView({
                 ) : null}
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Content States: Skeleton, Error, Empty, or Responsive 2-Column Grid */}
           {loading ? (
@@ -450,7 +449,7 @@ export function CatalogView({
                 }}>
                 <Sparkles size={20} color={colors.primary} />
               </View>
-              <AuraText variant="title">Catálogo en preparación</AuraText>
+              <AuraText variant="title">Sin fragancias disponibles</AuraText>
               <AuraText tone="secondary">{emptyCatalogMessage}</AuraText>
               {onRetry ? (
                 <Button label="Actualizar catálogo" variant="outline" icon={RefreshCw} onPress={onRetry} />
@@ -476,20 +475,17 @@ export function CatalogView({
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: cardGap, marginTop: 2 }}>
               {filteredProducts.map((product, index) => (
-                <Animated.View
+                <EntranceBlock
                   key={product.id}
-                  entering={
-                    reduceMotion
-                      ? undefined
-                      : FadeInDown.duration(340).delay(Math.min(index * 45, 260))
-                  }
+                  duration={340}
+                  delay={Math.min(index * 45, 260)}
                   style={{ width: cardWidth }}>
                   <CatalogProductCard
                     product={product}
                     imageHeight={columns === 1 ? 188 : 154}
                     onPress={() => onSelectProduct(product)}
                   />
-                </Animated.View>
+                </EntranceBlock>
               ))}
             </View>
           )}
@@ -545,23 +541,13 @@ function CatalogProductCard({
         </View>
       </View>
 
-      <View style={{ gap: 4, paddingHorizontal: 2 }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 6,
-          }}>
-          <AuraText
-            variant="overline"
-            tone="muted"
-            numberOfLines={1}
-            style={{ flex: 1, fontSize: 10, letterSpacing: 1.5 }}>
-            {product.brand}
-          </AuraText>
-          <GenderTag gender={product.gender} />
-        </View>
+      <View style={{ gap: 5, paddingHorizontal: 2 }}>
+        <AuraText
+          variant="overline"
+          tone="muted"
+          style={{ fontSize: 10, lineHeight: 14, letterSpacing: 1.0 }}>
+          {product.brand}
+        </AuraText>
 
         <AuraText
           numberOfLines={2}
@@ -575,6 +561,8 @@ function CatalogProductCard({
           }}>
           {product.name}
         </AuraText>
+
+        <GenderTag gender={product.gender} />
 
         <View
           style={{

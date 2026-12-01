@@ -14,6 +14,7 @@ export type ConversationInboxItem = {
   productFamily?: OlfactoryFamilyKey | null;
   /** Accepts either `lastMessage` (domain `Conversation`) or `lastMessageText`. */
   lastMessage?: string | null;
+  unreadCount?: number;
   lastMessageText?: string | null;
   /** ISO 8601 timestamp, Date instance, or pre-formatted time label. */
   lastMessageAt?: string | Date | null;

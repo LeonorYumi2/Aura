@@ -27,6 +27,7 @@ export type PillBarItem = {
   label: string;
   icon: LucideIcon;
   accessibilityLabel?: string;
+  unreadCount?: number;
 };
 
 export type FloatingPillBarProps = {
@@ -105,6 +106,8 @@ const INACTIVE_ICON = 'rgba(250, 244, 237, 0.62)';
 function PillBarTab({ item, focused, stackLabel, onPress, onLongPress }: PillBarTabProps) {
   const progress = useSharedValue(focused ? 1 : 0);
   const Icon = item.icon;
+  const unread = item.unreadCount ?? 0;
+  const label = item.accessibilityLabel ?? item.label;
 
   useEffect(() => {
     progress.set(withTiming(focused ? 1 : 0, { duration: motion.base }));
@@ -124,7 +127,7 @@ function PillBarTab({ item, focused, stackLabel, onPress, onLongPress }: PillBar
       style={{ flexBasis: 0, flexGrow: focused ? 2 : 1, minWidth: states.minTouchTarget }}>
       <Pressable
         accessibilityRole="tab"
-        accessibilityLabel={item.accessibilityLabel ?? item.label}
+        accessibilityLabel={unread > 0 ? `${label}, ${unread} sin leer` : label}
         accessibilityState={{ selected: focused }}
         hitSlop={states.hitSlop / 2}
         onPress={onPress}
@@ -142,11 +145,35 @@ function PillBarTab({ item, focused, stackLabel, onPress, onLongPress }: PillBar
             },
             pillStyle,
           ]}>
-          <Icon
-            size={20}
-            strokeWidth={focused ? 2.2 : 1.8}
-            color={focused ? colors.textOnAccent : INACTIVE_ICON}
-          />
+          <View style={{ width: 20, height: 20 }}>
+            <Icon
+              size={20}
+              strokeWidth={focused ? 2.2 : 1.8}
+              color={focused ? colors.textOnAccent : INACTIVE_ICON}
+            />
+            {unread > 0 ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: -8,
+                  right: -5,
+                  minWidth: 16,
+                  height: 16,
+                  paddingHorizontal: 3,
+                  borderRadius: radii.pill,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: palette.nectar,
+                  borderColor: palette.wine,
+                  borderWidth: 1,
+                }}>
+                <Text allowFontScaling={false} style={{ ...typography.label, fontSize: 9, lineHeight: 12, color: colors.textOnAccent }}>
+                  {unread > 99 ? '99+' : unread}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           {focused ? (
             <Animated.View entering={LABEL_ENTER} exiting={LABEL_EXIT} style={{ flexShrink: 1, maxWidth: '100%' }}>
               <Text

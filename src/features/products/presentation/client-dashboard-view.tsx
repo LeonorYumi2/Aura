@@ -8,7 +8,6 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -24,6 +23,7 @@ import {
 import { AuraText, Button, usePillBarInset } from '@/shared/ui';
 
 import {
+  EntranceBlock,
   FamilyBadge,
   GenderTag,
   PerfumeStudioFrame,
@@ -68,7 +68,6 @@ export function ClientDashboardView({
 }: ClientDashboardViewProps) {
   const { width } = useWindowDimensions();
   const tabBarInset = usePillBarInset();
-  const reduceMotion = useReducedMotion();
 
   const horizontalPadding = width >= 640 ? spacing.xl : 18;
   const maxContainerWidth = 720;
@@ -84,20 +83,20 @@ export function ClientDashboardView({
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingTop: spacing.xs + 2,
-          paddingBottom: tabBarInset,
+          paddingBottom: tabBarInset + spacing.xl,
         }}>
         <View style={{ width: '100%', maxWidth: maxContainerWidth, alignSelf: 'center', gap: 20 }}>
           {/* Block 1: Personalized Greeting & Aura Profile Bar */}
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(340)}>
+          <EntranceBlock variant="fade" duration={340}>
             <RoleDashboardHeader
-              eyebrow="Atelier personal"
+              eyebrow="Perfumería"
               greetingName={greetingName}
               onOpenProfile={onOpenProfile}
             />
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 2: Editorial Wine Hero Banner with Fragrance Photography & Functional CTA */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(50)}>
+          <EntranceBlock duration={380} delay={50}>
             <TactileCard
               scaleTo={0.985}
               accessibilityRole="button"
@@ -208,10 +207,10 @@ export function ClientDashboardView({
                 />
               </View>
             </TactileCard>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 3: Differentiated Asymmetric Bento Pair — "Para ella" & "Para él" */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(100)}>
+          <EntranceBlock duration={380} delay={100}>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               {/* Card A: "Para ella" — Floral Muse tonal identity */}
               <TactileCard
@@ -348,10 +347,10 @@ export function ClientDashboardView({
                 </AuraText>
               </TactileCard>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 4: Quick Access by Olfactory Family (2x2 Bento Matrix) */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(150)}>
+          <EntranceBlock duration={380} delay={150}>
             <View style={{ gap: 12 }}>
               <SectionHeading
                 eyebrow="Mapa aromático"
@@ -423,10 +422,10 @@ export function ClientDashboardView({
                 })}
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 5: Featured Fragrances Bento Showcase */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(200)}>
+          <EntranceBlock duration={400} delay={200}>
             <View style={{ gap: 12 }}>
               <SectionHeading
                 eyebrow="Curaduría"
@@ -498,7 +497,7 @@ export function ClientDashboardView({
                         <FamilyBadge family={spotlightProduct.family} compact />
                         <GenderTag gender={spotlightProduct.gender} />
                       </View>
-                      <AuraText variant="overline" tone="muted" style={{ fontSize: 10 }}>
+                      <AuraText variant="overline" tone="muted" style={{ fontSize: 10, letterSpacing: 1.1 }}>
                         {spotlightProduct.brand}
                       </AuraText>
                       <AuraText
@@ -550,7 +549,10 @@ export function ClientDashboardView({
                             radius={radii.md}
                             family={item.family}
                           />
-                          <AuraText variant="overline" tone="muted" numberOfLines={1} style={{ fontSize: 9.5 }}>
+                          <AuraText
+                            variant="overline"
+                            tone="muted"
+                            style={{ fontSize: 9.5, lineHeight: 13, letterSpacing: 1.0 }}>
                             {item.brand}
                           </AuraText>
                           <AuraText
@@ -617,10 +619,10 @@ export function ClientDashboardView({
                 </View>
               )}
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 6: Personal Advisory & Conversations Bento Block */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(240)}>
+          <EntranceBlock duration={400} delay={240}>
             <View
               style={{
                 borderRadius: radii.xl,
@@ -710,7 +712,7 @@ export function ClientDashboardView({
                 </TactileCard>
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -1,6 +1,9 @@
 # Estado del Proyecto — Aura
 
-Última actualización: **Fase 2 — Autenticación y roles reales**.
+Última actualización: **Fase 4 — Chat contextualizado integrado**.
+
+- Los chats de ambos roles, la asesoría de catálogo y las consultas recientes del vendedor consumen datos de Supabase. El hilo valida la conversación con la bandeja autorizada y sincroniza el historial al reconectar.
+- Pendiente de validación con dos cuentas reales y dispositivos: envío y recepción, aislamiento de conversaciones, reconexión, navegación y teclado.
 
 ## Fase 2
 
@@ -56,5 +59,5 @@
 
 1. **Identidad Signature**: verificar el icono adaptativo y el splash en una compilación nativa.
 2. **Fase 3 — Catálogo y dashboards**: carga de las 8 fragancias en las 4 familias olfativas, pantallas de exploración, detalle de fragancia y vistas diferenciadas de cliente y vendedor.
-3. **Fase 4 — Chat en tiempo real y migración posterior**: implementación de `ChatRepository` con Supabase Realtime contextualizado por producto y posterior adaptador Appwrite sin alterar `domain` ni `presentation`.
+3. **Migración posterior**: implementar el adaptador Appwrite conservando los contratos del chat.
 4. **Validación manual en dispositivo Android / iOS**: comprobar visualmente márgenes de navegación por gestos/3 botones en Android y fluidez a 60fps de `FloatingPillBar` y `WelcomeScreen`.

@@ -29,14 +29,20 @@ type Snapshot<T> = {
   realtimeStatus: 'connecting' | RealtimeConnection;
 };
 
-export function useLiveCollection<T>(source: LiveCollectionSource<T> | null) {
+export function useLiveCollection<T>(source: LiveCollectionSource<T> | null, clearWhenDisabled = false) {
   const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot<T> | null>(null);
-  const live = useRef<{ key: string; append: (item: T) => void } | null>(null);
+  const live = useRef<{ key: string; append: (item: T) => void; refresh: () => void } | null>(null);
   const retry = useCallback(() => setAttempt((current) => current + 1), []);
   const append = useCallback((key: string, item: T) => {
     if (live.current?.key === key) live.current.append(item);
   }, []);
+
+  const refresh = useCallback((key: string) => {
+    if (live.current?.key === key) live.current.refresh();
+  }, []);
+
+  if (clearWhenDisabled && !source && snapshot) setSnapshot(null);
 
   useEffect(() => {
     if (!source) return;
@@ -103,7 +109,7 @@ export function useLiveCollection<T>(source: LiveCollectionSource<T> | null) {
       if (connection === 'connected') refresh();
     }
 
-    live.current = { key, append: onEvent };
+    live.current = { key, append: onEvent, refresh };
     let unsubscribe: Unsubscribe | undefined;
     try {
       unsubscribe = subscribe(onEvent, onConnection);
@@ -132,5 +138,5 @@ export function useLiveCollection<T>(source: LiveCollectionSource<T> | null) {
     retry,
   };
 
-  return { query, append };
+  return { query, append, refresh };
 }

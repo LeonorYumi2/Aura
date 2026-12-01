@@ -8,7 +8,6 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -25,6 +24,7 @@ import {
 import { AuraText, Button, Surface } from '@/shared/ui';
 
 import {
+  EntranceBlock,
   FamilyBadge,
   PerfumeStudioFrame,
   ShimmerBlock,
@@ -51,6 +51,7 @@ export type FragranceDetailViewProps = {
    */
   onConsultAdvisor?: (fragrance: FragranceDetailItem) => void;
   consultingAdvisor?: boolean;
+  advisorError?: string | null;
   showAdvisorAction?: boolean;
 };
 
@@ -88,11 +89,11 @@ export function FragranceDetailView({
   onBack,
   onConsultAdvisor,
   consultingAdvisor = false,
+  advisorError = null,
   showAdvisorAction = true,
 }: FragranceDetailViewProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
 
   const [activeStage, setActiveStage] = useState<PyramidStage>('top');
   const [pendingChatNotice, setPendingChatNotice] = useState(false);
@@ -162,8 +163,7 @@ export function FragranceDetailView({
                 {error ? 'No se pudo cargar la fragancia' : 'Fragancia no disponible'}
               </AuraText>
               <AuraText tone="secondary">
-                {error ??
-                  'No encontramos una fragancia activa para este identificador.'}
+                {error ?? 'Esta fragancia no se encuentra disponible en este momento.'}
               </AuraText>
               {onRetry ? (
                 <Button label="Reintentar" variant="primary" icon={RefreshCw} onPress={onRetry} />
@@ -201,7 +201,7 @@ export function FragranceDetailView({
         }}>
         <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', gap: 18 }}>
           {/* Block 1: Balanced Protagonist Bottle Showcase */}
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(360)}>
+          <EntranceBlock variant="fade" duration={360}>
             <View
               style={{
                 borderRadius: radii.xl,
@@ -236,10 +236,10 @@ export function FragranceDetailView({
                 />
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 2: Brand, Name, Price & 3-Tile Specs Bento */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(60)}>
+          <EntranceBlock duration={380} delay={60}>
             <View style={{ gap: 14 }}>
               <View style={{ gap: 4 }}>
                 <AuraText
@@ -301,10 +301,10 @@ export function FragranceDetailView({
                 <SpecTile label="Concentración" value={fragrance.concentration} />
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 3: Description */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(110)}>
+          <EntranceBlock duration={380} delay={110}>
             <Surface
               tone="raised"
               radius="lg"
@@ -317,10 +317,10 @@ export function FragranceDetailView({
                 {fragrance.description}
               </AuraText>
             </Surface>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 4: 3-Level Visual Olfactory Pyramid (Salida, Corazón, Fondo) */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(160)}>
+          <EntranceBlock duration={400} delay={160}>
             <View
               style={{
                 borderRadius: radii.xl,
@@ -371,10 +371,10 @@ export function FragranceDetailView({
                 />
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 5: 5-Level Intensity Meter + Family & Occasion Bento */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(210)}>
+          <EntranceBlock duration={400} delay={210}>
             <View style={{ gap: 12 }}>
               {/* 5-level intensity card */}
               <View
@@ -499,7 +499,7 @@ export function FragranceDetailView({
                 </View>
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
         </View>
       </ScrollView>
 
@@ -522,13 +522,13 @@ export function FragranceDetailView({
             shadows.floating,
           ]}>
           <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', gap: 8 }}>
-            {pendingChatNotice ? (
+            {advisorError || pendingChatNotice ? (
               <AuraText
                 variant="caption"
                 tone="secondary"
                 accessibilityLiveRegion="polite"
                 style={{ textAlign: 'center' }}>
-                La apertura del chat contextualizado se activará al integrar el hook de conversaciones.
+                {advisorError ?? 'La asesoría no está disponible en este momento.'}
               </AuraText>
             ) : null}
             <Button

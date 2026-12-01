@@ -8,10 +8,11 @@ import {
   Sparkles,
   X,
 } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  type FlatListProps,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -43,6 +44,7 @@ import {
 import { AuraText, Button, Surface } from '@/shared/ui';
 
 import { InitialsAvatar } from './chat-empty-illustration';
+import { ChatTypingIndicator } from './chat-typing-indicator';
 import {
   buildChronologicalTimeline,
   type ChatProductContext,
@@ -52,7 +54,11 @@ import {
   DEFAULT_CLIENT_QUICK_PROMPTS,
 } from './chat-view-types';
 
+const READ_VISIBILITY = { minimumViewTime: 350, viewAreaCoveragePercentThreshold: 50 };
+
 export type ConversationThreadViewProps = {
+  onVisibleIncoming?: (ids: string[]) => void;
+  counterpartTyping?: boolean;
   viewerRole: ChatViewerRole;
   /** Optional authenticated user ID used to resolve `isOwn` when messages carry `senderId`. */
   currentUserId?: string | null;
@@ -64,6 +70,8 @@ export type ConversationThreadViewProps = {
   onRetry?: () => void;
   sending?: boolean;
   sendError?: string | null;
+  connectionNotice?: string | null;
+  onRefreshAfterSendError?: () => void;
   onDismissSendError?: () => void;
   onSendMessage?: (body: string) => void | Promise<unknown>;
   onRetryMessage?: (message: ChatThreadMessage) => void;
@@ -78,6 +86,8 @@ export type ConversationThreadViewProps = {
 
 export function ConversationThreadView({
   viewerRole,
+  onVisibleIncoming,
+  counterpartTyping = false,
   currentUserId = null,
   counterpartName,
   product,
@@ -87,6 +97,8 @@ export function ConversationThreadView({
   onRetry,
   sending = false,
   sendError = null,
+  connectionNotice = null,
+  onRefreshAfterSendError,
   onDismissSendError,
   onSendMessage,
   onRetryMessage,
@@ -111,6 +123,8 @@ export function ConversationThreadView({
   const inputRef = useRef<TextInput>(null);
   const listRef = useRef<FlatList<ChronologicalTimelineEntry>>(null);
   const previousCountRef = useRef(0);
+  const sendingRef = useRef(false);
+  const draftRevision = useRef(0);
 
   const horizontalPadding = width >= 640 ? spacing.xl : 16;
   const isClient = viewerRole === 'client';
@@ -119,6 +133,7 @@ export function ConversationThreadView({
   const canSend = trimmedDraft.length > 0 && !sending && !loading && !error;
 
   const setDraftValue = (next: string) => {
+    draftRevision.current += 1;
     if (controlledDraft === undefined) setInternalDraft(next);
     onChangeDraft?.(next);
     if (unwiredSendNotice) setUnwiredSendNotice(false);
@@ -142,6 +157,22 @@ export function ConversationThreadView({
     });
     return () => cancelAnimationFrame(frame);
   }, [loading]);
+
+  const [visibleEntries, setVisibleEntries] = useState<ChatThreadMessage[]>([]);
+  const onViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<ChronologicalTimelineEntry>['onViewableItemsChanged']>
+  >(({ viewableItems }) => {
+    setVisibleEntries(viewableItems.flatMap(({ item, isViewable }) =>
+      isViewable && item.type === 'message' ? [item.message] : [],
+    ));
+  }, []);
+
+  useEffect(() => {
+    if (!onVisibleIncoming || !currentUserId || loading || error) return;
+    onVisibleIncoming(visibleEntries.flatMap(({ id, senderId }) =>
+      senderId && senderId !== currentUserId ? [id] : [],
+    ));
+  }, [currentUserId, error, loading, onVisibleIncoming, visibleEntries]);
 
   const timeline = useMemo(
     () => buildChronologicalTimeline(messages, currentUserId),
@@ -171,20 +202,24 @@ export function ConversationThreadView({
   };
 
   const handlePressSend = async () => {
-    if (!canSend) return;
+    if (!canSend || sendingRef.current) return;
     if (!onSendMessage) {
       setUnwiredSendNotice(true);
       return;
     }
-    const textToSend = trimmedDraft;
-    setDraftValue('');
+    const revision = draftRevision.current;
+    sendingRef.current = true;
     try {
-      await onSendMessage(textToSend);
+      await onSendMessage(trimmedDraft);
+      if (draftRevision.current === revision) setDraftValue('');
     } catch {
-      // Restore draft if sending failed so the user never loses their message
-      setDraftValue(textToSend);
+      // Keep the original draft, including any edits made while sending.
+    } finally {
+      sendingRef.current = false;
     }
   };
+
+  const refreshNotice = sendError ? onRefreshAfterSendError : connectionNotice ? onRetry : undefined;
 
   const displayCounterpart = counterpartName.trim() || (isClient ? 'Asesor Aura' : 'Cliente Aura');
 
@@ -402,6 +437,8 @@ export function ConversationThreadView({
             <FlatList
               ref={listRef}
               data={timeline}
+              viewabilityConfig={READ_VISIBILITY}
+              onViewableItemsChanged={onViewableItemsChanged}
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -441,8 +478,10 @@ export function ConversationThreadView({
             paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 10) + 2,
             gap: 8,
           }}>
-          {/* Send error or unwired notice */}
-          {sendError || unwiredSendNotice ? (
+          {counterpartTyping ? <ChatTypingIndicator padding={horizontalPadding} /> : null}
+
+          {/* Send error or connection notice */}
+          {sendError || connectionNotice || unwiredSendNotice ? (
             <View
               style={{
                 paddingHorizontal: horizontalPadding,
@@ -472,9 +511,18 @@ export function ConversationThreadView({
                     color: sendError ? colors.danger : colors.textSecondary,
                   }}>
                   {sendError ??
-                    'El envío de mensajes se habilitará al conectar el hook de chat en tiempo real.'}
+                    connectionNotice ??
+                    'El envío de mensajes no está disponible en este momento.'}
                 </AuraText>
-                {onDismissSendError || unwiredSendNotice ? (
+                {refreshNotice ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Actualizar historial"
+                    hitSlop={states.hitSlop}
+                    onPress={refreshNotice}>
+                    <RefreshCw size={16} color={colors.primary} />
+                  </Pressable>
+                ) : onDismissSendError || unwiredSendNotice ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Cerrar aviso"
@@ -567,7 +615,7 @@ export function ConversationThreadView({
                 accessibilityLabel="Campo de mensaje"
                 editable={!loading && !error}
                 multiline
-                maxLength={1000}
+                maxLength={4000}
                 selectionColor={colors.accent}
                 cursorColor={colors.accent}
                 onFocus={() => setInputFocused(true)}
@@ -746,6 +794,8 @@ function DateSeparator({ label }: { label: string }) {
   );
 }
 
+const NEW_MESSAGE_ENTER = FadeInDown.duration(220);
+
 function MessageBubbleRow({
   message,
   groupedWithPrevious,
@@ -768,122 +818,127 @@ function MessageBubbleRow({
   const hasError = message.status === 'error';
 
   return (
-    <Animated.View entering={shouldAnimate ? FadeInDown.duration(220) : undefined}>
-      <View
-        style={{
-          alignItems: isOwn ? 'flex-end' : 'flex-start',
-          marginTop: groupedWithPrevious ? 4 : 11,
-        }}>
+    <View>
+      <Animated.View
+        entering={shouldAnimate ? NEW_MESSAGE_ENTER : undefined}
+        collapsable={false}>
         <View
+          collapsable={false}
           style={{
-            maxWidth: '82%',
-            borderTopLeftRadius: !isOwn && groupedWithPrevious ? 8 : 20,
-            borderTopRightRadius: isOwn && groupedWithPrevious ? 8 : 20,
-            borderBottomLeftRadius: isOwn ? 20 : groupedWithNext ? 8 : 5,
-            borderBottomRightRadius: !isOwn ? 20 : groupedWithNext ? 8 : 5,
-            borderCurve: 'continuous',
-            backgroundColor: isOwn ? colors.primary : colors.surface,
-            borderWidth: isOwn ? 0 : 1,
-            borderColor: colors.borderStrong,
-            paddingHorizontal: 14,
-            paddingTop: 10,
-            paddingBottom: 8,
-            overflow: 'hidden',
+            alignItems: isOwn ? 'flex-end' : 'flex-start',
+            marginTop: groupedWithPrevious ? 4 : 11,
           }}>
-          {/* Soft Nectar tint layer on received messages */}
-          {!isOwn ? (
-            <View
-              pointerEvents="none"
+          <View
+            style={{
+              maxWidth: '82%',
+              borderTopLeftRadius: !isOwn && groupedWithPrevious ? 8 : 20,
+              borderTopRightRadius: isOwn && groupedWithPrevious ? 8 : 20,
+              borderBottomLeftRadius: isOwn ? 20 : groupedWithNext ? 8 : 5,
+              borderBottomRightRadius: !isOwn ? 20 : groupedWithNext ? 8 : 5,
+              borderCurve: 'continuous',
+              backgroundColor: isOwn ? colors.primary : colors.surface,
+              borderWidth: isOwn ? 0 : 1,
+              borderColor: colors.borderStrong,
+              paddingHorizontal: 14,
+              paddingTop: 10,
+              paddingBottom: 8,
+              overflow: 'hidden',
+            }}>
+            {/* Soft Nectar tint layer on received messages */}
+            {!isOwn ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  backgroundColor: colors.highlightSoft,
+                  opacity: 0.48,
+                }}
+              />
+            ) : null}
+
+            <AuraText
               style={{
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                backgroundColor: colors.highlightSoft,
-                opacity: 0.48,
-              }}
-            />
-          ) : null}
-
-          <AuraText
-            style={{
-              fontSize: 15.5,
-              lineHeight: 22,
-              color: isOwn ? colors.textOnInverse : colors.textPrimary,
-            }}>
-            {message.body}
-          </AuraText>
-
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: 6,
-              marginTop: 4,
-            }}>
-            {isSending ? (
-              <AuraText
-                variant="caption"
-                style={{
-                  fontSize: 11,
-                  lineHeight: 14,
-                  color: isOwn ? colors.highlightSoft : colors.textSecondary,
-                }}>
-                Enviando...
-              </AuraText>
-            ) : (
-              <AuraText
-                variant="caption"
-                style={{
-                  fontSize: 11,
-                  lineHeight: 14,
-                  color: isOwn ? colors.highlightSoft : colors.textSecondary,
-                }}>
-                {timeLabel}
-              </AuraText>
-            )}
-          </View>
-        </View>
-
-        {hasError ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              marginTop: 4,
-              paddingHorizontal: 4,
-            }}>
-            <AlertCircle size={13} color={colors.danger} />
-            <AuraText variant="caption" style={{ fontSize: 12, color: colors.danger }}>
-              No se pudo enviar.
+                fontSize: 15.5,
+                lineHeight: 22,
+                color: isOwn ? colors.textOnInverse : colors.textPrimary,
+              }}>
+              {message.body}
             </AuraText>
-            {onRetryMessage ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Reintentar envío de este mensaje"
-                hitSlop={states.hitSlop}
-                onPress={() => onRetryMessage(message)}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  opacity: pressed ? states.pressedOpacity : 1,
-                })}>
-                <RotateCcw size={12} color={colors.primary} />
+
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 6,
+                marginTop: 4,
+              }}>
+              {isSending ? (
                 <AuraText
                   variant="caption"
-                  tone="brand"
-                  style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 12 }}>
-                  Reintentar
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 14,
+                    color: isOwn ? colors.highlightSoft : colors.textSecondary,
+                  }}>
+                  Enviando...
                 </AuraText>
-              </Pressable>
-            ) : null}
+              ) : (
+                <AuraText
+                  variant="caption"
+                  style={{
+                    fontSize: 11,
+                    lineHeight: 14,
+                    color: isOwn ? colors.highlightSoft : colors.textSecondary,
+                  }}>
+                  {timeLabel}
+                </AuraText>
+              )}
+            </View>
           </View>
-        ) : null}
-      </View>
-    </Animated.View>
+
+          {hasError ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 4,
+                paddingHorizontal: 4,
+              }}>
+              <AlertCircle size={13} color={colors.danger} />
+              <AuraText variant="caption" style={{ fontSize: 12, color: colors.danger }}>
+                No se pudo enviar.
+              </AuraText>
+              {onRetryMessage ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Reintentar envío de este mensaje"
+                  hitSlop={states.hitSlop}
+                  onPress={() => onRetryMessage(message)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    opacity: pressed ? states.pressedOpacity : 1,
+                  })}>
+                  <RotateCcw size={12} color={colors.primary} />
+                  <AuraText
+                    variant="caption"
+                    tone="brand"
+                    style={{ fontFamily: fontFamily.sansSemiBold, fontSize: 12 }}>
+                    Reintentar
+                  </AuraText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </Animated.View>
+    </View>
   );
 }

@@ -1,0 +1,53 @@
+{
+  "sellerAppwriteUserId": "6b0e268e003540292d89",
+  "products": [
+    {
+      "supabaseProductId": "07386b03-e839-4c96-9a3d-c08afc33d6f6",
+      "name": "Acqua di Giò",
+      "brand": "Giorgio Armani",
+      "imageKey": "acqua-di-gio"
+    },
+    {
+      "supabaseProductId": "5d154bff-8714-47c7-a9fe-2740df473fdb",
+      "name": "Bleu de Chanel",
+      "brand": "Chanel",
+      "imageKey": "bleu-de-chanel"
+    },
+    {
+      "supabaseProductId": "01ccb671-dd15-4f5b-bef4-11b3add44e94",
+      "name": "Chance Eau Tendre",
+      "brand": "Chanel",
+      "imageKey": "chance-eau-tendre"
+    },
+    {
+      "supabaseProductId": "abfdd7d4-4031-4142-bc99-9a1069cc4476",
+      "name": "Eros Flame",
+      "brand": "Versace",
+      "imageKey": "eros-flame"
+    },
+    {
+      "supabaseProductId": "4ba4fa41-b618-4789-9cb6-6e37d2df3abc",
+      "name": "Libre Intense",
+      "brand": "Yves Saint Laurent",
+      "imageKey": "libre-intense"
+    },
+    {
+      "supabaseProductId": "ef976ae4-095b-4b95-8213-08b41f1322f6",
+      "name": "Light Blue",
+      "brand": "Dolce & Gabbana",
+      "imageKey": "light-blue"
+    },
+    {
+      "supabaseProductId": "11725f43-2312-4bde-a8d1-ca121e92320c",
+      "name": "Miss Dior Blooming Bouquet",
+      "brand": "Dior",
+      "imageKey": "miss-dior"
+    },
+    {
+      "supabaseProductId": "93954607-f052-4713-a7e8-acea455e8947",
+      "name": "Sauvage",
+      "brand": "Dior",
+      "imageKey": "sauvage"
+    }
+  ]
+}

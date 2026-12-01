@@ -1,9 +1,11 @@
 import { Image } from 'expo-image';
 import { UserRound } from 'lucide-react-native';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, type PressableProps, type StyleProp, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
+  FadeIn,
+  FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -31,7 +33,102 @@ import {
   OLFACTORY_FAMILY_META,
 } from './product-view-types';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+function flattenViewStyle(style?: StyleProp<ViewStyle>): ViewStyle {
+  if (!style) return {};
+  if (Array.isArray(style)) {
+    const merged: ViewStyle = {};
+    for (const entry of style) {
+      Object.assign(merged, flattenViewStyle(entry as StyleProp<ViewStyle>));
+    }
+    return merged;
+  }
+  if (typeof style === 'object') {
+    return { ...(style as ViewStyle) };
+  }
+  return {};
+}
+
+const OUTER_LAYOUT_KEYS = new Set<keyof ViewStyle>([
+  'flex',
+  'flexGrow',
+  'flexShrink',
+  'flexBasis',
+  'width',
+  'minWidth',
+  'maxWidth',
+  'alignSelf',
+  'margin',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'marginLeft',
+  'marginHorizontal',
+  'marginVertical',
+  'position',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'zIndex',
+]);
+
+function splitCardStyles(style?: StyleProp<ViewStyle>): {
+  outerStyle: ViewStyle;
+  innerStyle: ViewStyle;
+} {
+  const flat = flattenViewStyle(style);
+  const outerStyle: ViewStyle = {};
+  const innerStyle: ViewStyle = { flexGrow: 1 };
+
+  for (const [key, value] of Object.entries(flat) as [keyof ViewStyle, unknown][]) {
+    if (value === undefined) continue;
+    if (OUTER_LAYOUT_KEYS.has(key)) {
+      (outerStyle as Record<string, unknown>)[key] = value;
+    } else {
+      (innerStyle as Record<string, unknown>)[key] = value;
+    }
+  }
+  return { outerStyle, innerStyle };
+}
+
+export type EntranceBlockProps = {
+  children: ReactNode;
+  delay?: number;
+  duration?: number;
+  variant?: 'fade' | 'down';
+  enabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+/**
+ * Isolates Reanimated layout entrance animations on a style-free wrapper with
+ * plain `View` buffers outside and inside so `opacity` and `transform` never
+ * collide with animated or static styles.
+ */
+export function EntranceBlock({
+  children,
+  delay = 0,
+  duration = 360,
+  variant = 'down',
+  enabled = true,
+  style,
+}: EntranceBlockProps) {
+  const reduceMotion = useReducedMotion();
+
+  const entering = useMemo(() => {
+    if (!enabled || reduceMotion) return undefined;
+    const builder = variant === 'fade' ? FadeIn.duration(duration) : FadeInDown.duration(duration);
+    return delay > 0 ? builder.delay(delay) : builder;
+  }, [delay, duration, enabled, reduceMotion, variant]);
+
+  return (
+    <View style={style}>
+      <Animated.View entering={entering} collapsable={false}>
+        <View collapsable={false}>{children}</View>
+      </Animated.View>
+    </View>
+  );
+}
 
 export type TactileCardProps = Omit<PressableProps, 'style' | 'children'> & {
   children: ReactNode;
@@ -40,8 +137,8 @@ export type TactileCardProps = Omit<PressableProps, 'style' | 'children'> & {
 };
 
 /**
- * Spring microinteraction wrapper. Keeps `transform` on its own node so parent
- * `Animated.View` wrappers can run `entering` animations without Reanimated warnings.
+ * Spring microinteraction wrapper. Separates outer layout `Pressable`, middle
+ * `Animated.View` (owning exclusively `transform`), and inner visual `View`.
  */
 export function TactileCard({
   children,
@@ -54,13 +151,14 @@ export function TactileCard({
 }: TactileCardProps) {
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const { outerStyle, innerStyle } = useMemo(() => splitCardStyles(style), [style]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
   }));
 
   return (
-    <AnimatedPressable
+    <Pressable
       disabled={disabled}
       onPressIn={(event) => {
         if (!reduceMotion) scale.set(withSpring(scaleTo, motion.spring));
@@ -70,10 +168,12 @@ export function TactileCard({
         if (!reduceMotion) scale.set(withSpring(1, motion.spring));
         onPressOut?.(event);
       }}
-      style={[style, animatedStyle]}
+      style={outerStyle}
       {...rest}>
-      {children}
-    </AnimatedPressable>
+      <Animated.View collapsable={false} style={[{ flexGrow: 1 }, animatedStyle]}>
+        <View style={innerStyle}>{children}</View>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -145,7 +245,7 @@ export type ShimmerBlockProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Warm Amber Muse skeleton block respecting reduced motion. */
+/** Warm Amber Muse skeleton block keeping animated opacity on an isolated inner node. */
 export function ShimmerBlock({
   height,
   width = '100%',
@@ -154,6 +254,14 @@ export function ShimmerBlock({
 }: ShimmerBlockProps) {
   const reduceMotion = useReducedMotion();
   const pulse = useSharedValue(0.55);
+
+  const flatStyle = useMemo(() => flattenViewStyle(style), [style]);
+  const fillBg = flatStyle.backgroundColor ?? colors.border;
+  const containerExtraStyle = useMemo(() => {
+    const clone = { ...flatStyle };
+    delete clone.backgroundColor;
+    return clone;
+  }, [flatStyle]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -174,19 +282,29 @@ export function ShimmerBlock({
   }));
 
   return (
-    <Animated.View
+    <View
       style={[
         {
           width,
           height,
           borderRadius: radius,
           borderCurve: 'continuous',
-          backgroundColor: colors.border,
+          overflow: 'hidden',
         },
-        style,
-        animatedStyle,
-      ]}
-    />
+        containerExtraStyle,
+      ]}>
+      <Animated.View
+        collapsable={false}
+        style={[
+          {
+            flex: 1,
+            borderRadius: radius,
+            backgroundColor: fillBg,
+          },
+          animatedStyle,
+        ]}
+      />
+    </View>
   );
 }
 

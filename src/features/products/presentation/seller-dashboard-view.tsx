@@ -9,7 +9,6 @@ import {
 } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -25,6 +24,7 @@ import {
 import { AuraText, Button, usePillBarInset } from '@/shared/ui';
 
 import {
+  EntranceBlock,
   FamilyBadge,
   PerfumeStudioFrame,
   RoleDashboardHeader,
@@ -75,7 +75,6 @@ export function SellerDashboardView({
 }: SellerDashboardViewProps) {
   const { width } = useWindowDimensions();
   const tabBarInset = usePillBarInset();
-  const reduceMotion = useReducedMotion();
 
   const horizontalPadding = width >= 640 ? spacing.xl : 18;
   const maxContainerWidth = 720;
@@ -109,20 +108,20 @@ export function SellerDashboardView({
         contentContainerStyle={{
           paddingHorizontal: horizontalPadding,
           paddingTop: spacing.xs + 2,
-          paddingBottom: tabBarInset,
+          paddingBottom: tabBarInset + spacing.xl,
         }}>
         <View style={{ width: '100%', maxWidth: maxContainerWidth, alignSelf: 'center', gap: 18 }}>
           {/* Block 1: Personalized Seller Greeting & Profile Access */}
-          <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(340)}>
+          <EntranceBlock variant="fade" duration={340}>
             <RoleDashboardHeader
               eyebrow="Panel asesor"
               greetingName={greetingName}
               onOpenProfile={onOpenProfile}
             />
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 2: Asymmetric Executive Bento — Assigned Products Counter + Dual Quick Actions */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(50)}>
+          <EntranceBlock duration={380} delay={50}>
             <View style={{ gap: 12 }}>
               {/* Main Portfolio Summary Card (Banco Pichincha summary card inspiration) */}
               <View
@@ -227,13 +226,13 @@ export function SellerDashboardView({
                     variant="caption"
                     style={{ color: colors.textOnInverse, opacity: 0.86 }}>
                     {productsLoading
-                      ? 'Sincronizando familias olfativas...'
+                      ? 'Cargando familias olfativas...'
                       : `${activeFamiliesCount} de ${OLFACTORY_FAMILY_ORDER.length} familias olfativas representadas`}
                   </AuraText>
 
                   <TactileCard
                     accessibilityRole="button"
-                    accessibilityLabel="Ir a mis productos asignados"
+                    accessibilityLabel="Ver catálogo de productos asignados"
                     onPress={onOpenProducts}
                     style={{
                       flexDirection: 'row',
@@ -245,7 +244,7 @@ export function SellerDashboardView({
                       paddingVertical: 7,
                     }}>
                     <AuraText variant="label" style={{ fontSize: 13, color: colors.textOnAccent }}>
-                      Gestionar vista
+                      Ver catálogo
                     </AuraText>
                     <ArrowRight size={14} color={colors.textOnAccent} strokeWidth={2.2} />
                   </TactileCard>
@@ -337,10 +336,10 @@ export function SellerDashboardView({
                 </TactileCard>
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 3: Available Olfactory Families Summary */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(380).delay(110)}>
+          <EntranceBlock duration={380} delay={110}>
             <View
               style={{
                 borderRadius: radii.xl,
@@ -353,7 +352,7 @@ export function SellerDashboardView({
               }}>
               <View style={{ gap: 2 }}>
                 <AuraText variant="overline" tone="accent" style={{ fontSize: 10 }}>
-                  Distribución real
+                  Distribución por familia
                 </AuraText>
                 <AuraText variant="title">Familias disponibles</AuraText>
               </View>
@@ -447,10 +446,10 @@ export function SellerDashboardView({
                 })}
               </View>
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
-          {/* Block 4: Recent Conversations (Prepared for Real Chat Hook Integration) */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(160)}>
+          {/* Block 4: Recent Conversations */}
+          <EntranceBlock duration={400} delay={160}>
             <View style={{ gap: 12 }}>
               <SellerSectionHeader
                 eyebrow="Seguimiento"
@@ -587,7 +586,7 @@ export function SellerDashboardView({
                     <View style={{ flex: 1, gap: 2 }}>
                       <AuraText variant="bodyStrong">Sin conversaciones recientes para mostrar</AuraText>
                       <AuraText variant="caption" tone="secondary">
-                        Aquí se listarán los mensajes entrantes de tus clientes al integrar la bandeja real.
+                        Cuando un cliente inicie una consulta sobre tus fragancias, verás el resumen aquí.
                       </AuraText>
                     </View>
                   </View>
@@ -616,10 +615,10 @@ export function SellerDashboardView({
                 </View>
               )}
             </View>
-          </Animated.View>
+          </EntranceBlock>
 
           {/* Block 5: Summarized Assigned Products List */}
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(400).delay(210)}>
+          <EntranceBlock duration={400} delay={210}>
             <View style={{ gap: 12 }}>
               <SellerSectionHeader
                 eyebrow="Portafolio"
@@ -689,7 +688,10 @@ export function SellerDashboardView({
                       />
 
                       <View style={{ flex: 1, gap: 4 }}>
-                        <AuraText variant="overline" tone="muted" numberOfLines={1} style={{ fontSize: 9.5 }}>
+                        <AuraText
+                          variant="overline"
+                          tone="muted"
+                          style={{ fontSize: 9.5, lineHeight: 13, letterSpacing: 1.1 }}>
                           {product.brand}
                         </AuraText>
                         <AuraText
@@ -745,7 +747,7 @@ export function SellerDashboardView({
                 </View>
               )}
             </View>
-          </Animated.View>
+          </EntranceBlock>
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -1,0 +1,15 @@
+{
+  "name": "aura-chat-function",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "node-appwrite": "32.5.0"
+  }
+}

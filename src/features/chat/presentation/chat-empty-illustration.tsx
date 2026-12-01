@@ -150,73 +150,77 @@ export function ChatEmptyIllustration({ size = 148 }: { size?: number }) {
       </Svg>
 
       {/* Floating dialogue note — Nectar soft (received) */}
-      <Animated.View style={[{ position: 'absolute', width: size, height: size }, leftBubbleStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 180 180">
-          <Rect
-            x={16}
-            y={42}
-            width={58}
-            height={36}
-            rx={12}
-            fill={palette.nectar}
-            stroke={colors.surfaceRaised}
-            strokeWidth={1.2}
-          />
-          <Line
-            x1={27}
-            y1={56}
-            x2={61}
-            y2={56}
-            stroke={palette.wine}
-            strokeOpacity={0.75}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={27}
-            y1={65}
-            x2={49}
-            y2={65}
-            stroke={palette.muse}
-            strokeOpacity={0.65}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </Svg>
-      </Animated.View>
+      <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
+        <Animated.View collapsable={false} style={[{ width: size, height: size }, leftBubbleStyle]}>
+          <Svg width={size} height={size} viewBox="0 0 180 180">
+            <Rect
+              x={16}
+              y={42}
+              width={58}
+              height={36}
+              rx={12}
+              fill={palette.nectar}
+              stroke={colors.surfaceRaised}
+              strokeWidth={1.2}
+            />
+            <Line
+              x1={27}
+              y1={56}
+              x2={61}
+              y2={56}
+              stroke={palette.wine}
+              strokeOpacity={0.75}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={27}
+              y1={65}
+              x2={49}
+              y2={65}
+              stroke={palette.muse}
+              strokeOpacity={0.65}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
+      </View>
 
       {/* Floating dialogue note — Wine (own) */}
-      <Animated.View style={[{ position: 'absolute', width: size, height: size }, rightBubbleStyle]}>
-        <Svg width={size} height={size} viewBox="0 0 180 180">
-          <Rect
-            x={106}
-            y={86}
-            width={58}
-            height={36}
-            rx={12}
-            fill={palette.wine}
-          />
-          <Line
-            x1={118}
-            y1={100}
-            x2={152}
-            y2={100}
-            stroke={palette.nectar}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-          <Line
-            x1={118}
-            y1={109}
-            x2={141}
-            y2={109}
-            stroke={palette.canvas}
-            strokeOpacity={0.7}
-            strokeWidth={2}
-            strokeLinecap="round"
-          />
-        </Svg>
-      </Animated.View>
+      <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
+        <Animated.View collapsable={false} style={[{ width: size, height: size }, rightBubbleStyle]}>
+          <Svg width={size} height={size} viewBox="0 0 180 180">
+            <Rect
+              x={106}
+              y={86}
+              width={58}
+              height={36}
+              rx={12}
+              fill={palette.wine}
+            />
+            <Line
+              x1={118}
+              y1={100}
+              x2={152}
+              y2={100}
+              stroke={palette.nectar}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <Line
+              x1={118}
+              y1={109}
+              x2={141}
+              y2={109}
+              stroke={palette.canvas}
+              strokeOpacity={0.7}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          </Svg>
+        </Animated.View>
+      </View>
     </View>
   );
 }

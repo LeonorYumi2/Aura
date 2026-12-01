@@ -3,12 +3,14 @@ export { ClientDashboardView, type ClientDashboardViewProps } from './client-das
 export { FragranceDetailView, type FragranceDetailViewProps } from './fragrance-detail-view';
 export { PERFUME_IMAGES, resolvePerfumeImage, type PerfumeImageKey } from './perfume-images';
 export {
+  EntranceBlock,
   FamilyBadge,
   GenderTag,
   PerfumeStudioFrame,
   RoleDashboardHeader,
   ShimmerBlock,
   TactileCard,
+  type EntranceBlockProps,
   type PerfumeStudioFrameProps,
   type RoleDashboardHeaderProps,
   type ShimmerBlockProps,
